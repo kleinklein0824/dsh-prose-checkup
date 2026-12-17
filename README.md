@@ -2,6 +2,8 @@
 
 [![tests](https://img.shields.io/badge/tests-26_passing-2f6f4e)](#开发与测试) [![node](https://img.shields.io/badge/node-%3E%3D20-3c873a)](#开发与测试) [![license](https://img.shields.io/badge/license-MIT-555)](#许可)
 
+源码与问题反馈：[github.com/kleinklein0824/dsh-prose-checkup](https://github.com/kleinklein0824/dsh-prose-checkup)
+
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 插件。它把「中文写作体检」放到会话输入框旁和左侧栏：先指出稿子里哪里可能模板化、空泛、过度包装或把效果说得过满，再帮你带走一份可直接发给模型的改写单。它也把改写判断本身带进 Harness：`zh-de-ai-writing` Skill，以及两个可调用的工具。
 
 > 它检查的是可观察的文风线索，**不判作者、不给“AI 分数”、不承诺绕过检测器**。文风会重叠，没撞上规则也不等于不是套路；撞上规则也不等于应该删。最终怎么改，仍是写作者和上下文的事。
@@ -31,7 +33,7 @@
 
 要求：DeepSeek Harness `0.3.0-rc.3` 上测试通过；Node.js ≥ 20；包声明 `@deepseek-ai/cordis ~4.0.4` 为 peer 依赖，无需在插件仓库里另行安装。
 
-当前采用 MIT 许可，源码可直接作为本地插件安装；尚未发布到 npm。若之后建立公开 GitHub 仓库并发布包，会在此更新安装方式。
+当前采用 MIT 许可，源码在 GitHub 公开维护，可直接作为本地插件安装；尚未发布到 npm。若之后发布包，会在此更新安装方式。
 
 ### DeepSeek Harness 桌面端
 
@@ -44,6 +46,9 @@
 先拿到仓库或打包文件，然后在插件目录外执行：
 
 ```powershell
+# 也可以先克隆源码
+git clone https://github.com/kleinklein0824/dsh-prose-checkup.git
+
 # Windows PowerShell：把目录本身作为本地插件安装
 dsh plugin --profile web add "C:\path\to\dsh-prose-checkup"
 
