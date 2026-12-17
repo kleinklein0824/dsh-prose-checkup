@@ -156,7 +156,7 @@ test('route health is POST-only, JSON, no-store and same-origin checked', async 
   assert.deepEqual(await health.json(), {
     ok: true,
     plugin: 'dsh-prose-checkup',
-    version: '0.2.0',
+    version: '0.2.1',
     maxTextChars: MAX_TEXT_CHARS,
   })
 

@@ -1,6 +1,6 @@
 # 人话 · dsh-prose-checkup
 
-[![tests](https://img.shields.io/badge/tests-32_passing-2f6f4e)](#开发与测试) [![node](https://img.shields.io/badge/node-%3E%3D20-3c873a)](#开发与测试) [![license](https://img.shields.io/badge/license-MIT-555)](#许可)
+[![tests](https://img.shields.io/badge/tests-33_passing-2f6f4e)](#开发与测试) [![node](https://img.shields.io/badge/node-%3E%3D20-3c873a)](#开发与测试) [![license](https://img.shields.io/badge/license-MIT-555)](#许可)
 
 源码与问题反馈：[github.com/kleinklein0824/dsh-prose-checkup](https://github.com/kleinklein0824/dsh-prose-checkup)
 
@@ -16,6 +16,7 @@
 - **按语境看的线索，不是删词命令**：结果分五组——模板骨架、空评价与夸张、行话、待核实的主张、程度词。每条给出命中片段、行/列位置、为什么可能刺眼、能往哪里改；可按组筛选。默认最多展示 100 条，总数不截断。
 - **三档力度**：轻修、标准（默认）、深改。力度进入改写单，不改变扫描命中。
 - **给模型的改写单**：把原文、所选力度、体检线索和硬边界拼成一份 prompt。可以直接填入当前会话输入框或一键复制；提示模型保住数字、条件、否定、引用、路径、代码和链接，不补造证据，不硬塞“人味”口头禅，已经自然的地方可以少改或不改。
+- **改写正文保持干净**：改写单明确要求模型**只输出改写后的正文**，不加标题、前言、免责声明、事实核查、依据缺口、置信度、删改说明或“未保留/删了什么”等前后附注，也不复述体检线索。无数据的效果或属性主张照原文保留为说法，不补证据，也不用“原文称/依据不足”这类校订旁白来提醒读者；原文已有的条件、来源与不确定性仍要保留。只有用户明确要审校或看差异时，才另列审校意见，不混进改写正文。
 - **一键填入，不静默覆盖**：从输入框旁打开的面板里，改写单页的「填入并关闭」把完整改写单写回当前输入框，可以继续编辑后再发送，不替你提交。输入框已有草稿时，第一次点击只提示「覆盖草稿并填入」；再点一次才替换，草稿在确认前有变化会重新征得确认。侧栏独立页没有可写的会话输入框，仍可复制改写单。
 - **两种可调用工具**：`prose_checkup` 返回结构化体检及供模型阅读的文字版；`prose_brief` 返回可复制的改写单。
 - **内置 `zh-de-ai-writing` Skill**：插件挂载时把随包附带的 `SKILL.md` 注册到宿主的 skills 目录（`source: "plugin"`）。即使不打开面板，也可以让 Agent 按这份 Skill 来审校或改写。
@@ -33,12 +34,15 @@
 
 所以，**本地体检、生成或填入改写单都不需要语料库**；真正改写时用到的是所选模型自身的中文能力、原文、会话上下文和用户的额外要求。`references/` 里的例子与语气原则只是写作判断的参考，不是关于用户事实的证据，更不是需要检索的事实库。需要特定领域事实时，请把可靠材料放进当前对话或自行核实；插件不会补造。
 
+体检线索只用于帮模型决定怎么改，不是要泄露给读者的内部旁白。防编造靠的是改写时的约束：没数据的“提升效率”“操作简单”保留为原文主张，不加证据，也不升格成“已解决/已证实”；删掉没有所指的空夸时直接就删。**不把“依据缺口”“未保留”这类审校口吻写进正文**，因为那会从一种公文腔变成另一种“AI 审校腔”。这不需要额外的语料或事实核查知识库；真要核实外部事实，应由用户提供材料或单独核实。
+
 **参考了什么**：README 的组织方式参考官方 [DeepSeek Harness README](https://github.com/deepseek-ai/deepseek-harness/blob/master/README.md) 的开发者预览提示、安装与运行先行、边界透明、贡献与许可分开说明等写法，以及它强调的插件化扩展方式。写作判断中的“写够必要信息，再删重复、装饰与推理痕迹”“保留每个承载事实的从句，不把删减当成目的”等理念，参考官方 [`dsh-prose-standard` 的 SKILL.md](https://github.com/deepseek-ai/deepseek-harness/blob/master/.agents/skills/dsh-prose-standard/SKILL.md) 与 [示例](https://github.com/deepseek-ai/deepseek-harness/blob/master/.agents/skills/dsh-prose-standard/references/examples.md)；中文套话线索、三档力度、`zh-de-ai-writing` Skill 与改写单是本项目的适配和重新表述。官方没有为本项目背书，也没有提供本项目的插件代码、中文规则或效果保证。
 
 ## 先看边界
 
 - 不是 AI 作者鉴定、AIGC 检测或“去 AI 检测率”工具。输出的只是局部词句线索，存在误报和漏报，也有 12000 字符上限。
 - 插件自身不改写、不调用模型，也不带模型 API key。**改写单只是提示词**；真正改写发生在你把正文或改写单发进会话之后，由当时配置的模型和 Skill 完成。宿主缺少模型凭据时，本地体检、填入和上下文注入仍能完成，随后模型调用会由宿主报告凭据缺失，插件不会假装已经改写。
+- **纯正文是提示契约，不是输出过滤器。** 插件不接管模型回复的渲染或后处理，无法自动删除模型违背指令写下的附注，也不保证任一模型的改写质量。0.2.1 取消了提示词、Skill 和示例中要求文末加“依据缺口/删改说明”的旧写法并加了回归测试；如果某次回复仍带附注，请在对话中明确说“只保留改写后的正文”，或换用更遵从指令的模型。需要事实核查时请把它当独立任务，不要当作默认改写的一部分。
 - “删 AI 味”不是把原文里所有可能显得正式、自信或带形容词的话删掉。属性、选择、偏好、效果主张和不确定性都是内容；纯程度词、万能赞美和说了等于没说的模板才优先处理。不能为了显自然而加没依据的数据、例子、体验或新的人设。
 - 文案干净只能说明没发现模式化表达。不要用结果证明或否定任何人的身份。
 
@@ -67,7 +71,7 @@ dsh plugin --profile web add "C:\path\to\dsh-prose-checkup"
 
 # 或者先打成包，再安装产物
 npm pack
-dsh plugin --profile web add "C:\path\to\dsh-prose-checkup-0.2.0.tgz"
+dsh plugin --profile web add "C:\path\to\dsh-prose-checkup-0.2.1.tgz"
 ```
 
 目录安装会把本机路径链接进 profile，适合本地开发；tgz 是独立快照，适合分发。安装或更新后，按宿主提示重载插件或重启对应 DSH 服务。卸载、禁用和更新统一走应用内插件管理界面。
@@ -176,9 +180,9 @@ npm run check
 npm pack --dry-run
 ```
 
-- `npm test`：目前 32 项通过。覆盖空/超长/非字符串输入、五组规则及重叠优先级、代码/链接/引文保护与未闭合围栏、emoji 的 UTF-16 位置、数字主张不误报、CRLF、确定性、改写单文本、RPC 错误分支、宿主注册桩、Skill frontmatter、显式触发词解析、`agent/pre-step` 注入和 `/prose-checkup` 命令。
+- `npm test`：目前 33 项通过。覆盖空/超长/非字符串输入、五组规则及重叠优先级、代码/链接/引文保护与未闭合围栏、emoji 的 UTF-16 位置、数字主张不误报、CRLF、确定性、改写单文本、RPC 错误分支、宿主注册桩、Skill frontmatter、显式触发词解析、`agent/pre-step` 注入、`/prose-checkup` 命令，以及“只交改写正文、不得要求依据缺口/删改附注”的提示词与文档契约回归。
 - `npm run check`：对入口、客户端和核心跑 `node --check`。
-- 实际验证用了隔离 `DSH_HOME` 里的 DSH `0.3.0-rc.3` web profile 加 Headless Chrome。0.1.0 的 21 项交互断言、0.2.0 的 14 项填入交互断言均通过；显式命令与普通前缀触发在真实会话里生成了合法的 `plugin:dsh-prose-checkup` 上下文，并持久化进 session 事件。隔离环境没有配置模型 API key，因此后续模型请求以 `MISSING_CREDENTIAL` 失败，未验证实际改写质量；完整记录和边界见 [`VALIDATION.md`](VALIDATION.md)。
+- 实际验证用了隔离 `DSH_HOME` 里的 DSH `0.3.0-rc.3` web profile 加 Headless Chrome。0.1.0 的 21 项交互断言、0.2.0 的 14 项填入交互断言均通过；显式命令与普通前缀触发在真实会话里生成了合法的 `plugin:dsh-prose-checkup` 上下文，并持久化进 session 事件。隔离环境没有配置模型 API key，因此后续模型请求以 `MISSING_CREDENTIAL` 失败，未验证实际改写质量。0.2.1 修复了插件自身要求追加核查附注的契约矛盾，详见 [`VALIDATION.md`](VALIDATION.md)；模型是否遵守纯正文约束仍需在有凭据时另行验收。
 
 欢迎修 bug、补通用规则、增加测试。改动前读 [`CONTRIBUTING.md`](CONTRIBUTING.md)；尤其不要提交个人语气资料、API key、会话原文或带真实用户信息的截图。
 

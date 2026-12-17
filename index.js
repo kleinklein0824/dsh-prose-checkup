@@ -117,7 +117,7 @@ const TOOLS = Object.freeze([
     name: 'prose_brief',
     description:
       '把一段中文原文、所选改写力度（轻修 / 标准 / 深改）和本地文风体检线索组装成一份可直接粘贴给模型的改写单。'
-      + '改写单会要求模型保留数字、条件、否定、引用、代码、路径和链接，不补造证据，不靠口头禅或错别字装真人；已经自然的地方可以少改或不改。'
+      + '改写单会要求模型只输出改写后的纯正文，保留数字、条件、否定、引用、代码、路径和链接，不补造证据，不靠口头禅或错别字装真人；不加“依据缺口”或删改说明等附注，已经自然的地方可以少改或不改。'
       + '适合用户要“给我一段改写的提示词”“生成改写单”或想把原文交给另一个会话改写时；本工具本身不改写正文。',
     parameters: {
       type: 'object',
@@ -262,7 +262,7 @@ function buildTriggeredNotice(parsed) {
     )
   }
   return createNoticeMessage(
-    `用户已通过「${parsed.trigger}」显式调用 ${PLUGIN_NAME}（人话体检）。请直接执行下面的改写单，只输出改写后的正文；不要只罗列体检线索，也不要再问是否使用插件。\n\n${brief.prompt}`,
+    `用户已通过「${parsed.trigger}」显式调用 ${PLUGIN_NAME}（人话体检）。请直接执行下面的改写单，只输出改写后的纯正文；不要加前言、事实核查、依据缺口、删改说明或任何前后附注，不要只罗列体检线索，也不要再问是否使用插件。\n\n${brief.prompt}`,
     `人话体检：已注入${brief.levelLabel}改写单 · ${brief.total} 处线索`,
   )
 }
@@ -318,7 +318,7 @@ function commandHandler(log) {
       return { kind: 'error', text: `没有生成改写单：${brief?.reason || '输入无效'}` }
     }
     const message = createNoticeMessage(
-      `用户已通过 /${COMMAND_NAME} 显式调用 ${PLUGIN_NAME}（人话体检）。请直接执行下面的改写单，只输出改写后的正文；不要只罗列体检线索，也不要再问是否使用插件。\n\n${brief.prompt}`,
+      `用户已通过 /${COMMAND_NAME} 显式调用 ${PLUGIN_NAME}（人话体检）。请直接执行下面的改写单，只输出改写后的纯正文；不要加前言、事实核查、依据缺口、删改说明或任何前后附注，不要只罗列体检线索，也不要再问是否使用插件。\n\n${brief.prompt}`,
       `人话体检：已通过命令注入${brief.levelLabel}改写单 · ${brief.total} 处线索`,
     )
     try {
