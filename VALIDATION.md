@@ -1,6 +1,6 @@
 # 验证记录与边界
 
-验证日期：2026-12-17。环境：Windows、Node.js `v26.7.0`、npm `12.0.2`、DeepSeek Harness `0.3.0-rc.3`。
+验证日期：2026-12-17，记录对应 `0.2.0`；环境：Windows、Node.js `v26.7.0`、npm `12.0.2`、DeepSeek Harness `0.3.0-rc.3`。0.1.0 的验收保留在下面用于追溯。
 
 ## 自动测试
 
@@ -12,18 +12,26 @@ npm run check
 npm pack --dry-run --json
 ```
 
-- `npm test`：**26 / 26 通过**（约 0.25 秒，无第三方测试依赖）。覆盖空/超长/非字符串输入；五组规则、重叠优先级、条数上限与真实总数；代码/链接/引文保护和未闭合围栏；emoji 后的 UTF-16 行/列；数字主张、CRLF、确定性；改写单与文本输出；RPC 正常路径和 405/403/400/413 分支；真实本机 HTTP 端口；Host 工具与内置 Skill 注册；bundle 清单与中英字典键集合。
+- `npm test`：**32 / 32 通过**（无第三方测试依赖）。覆盖空/超长/非字符串输入；五组规则、重叠优先级、条数上限与真实总数；代码/链接/引文保护和未闭合围栏；emoji 后的 UTF-16 行/列；数字主张、CRLF、确定性；改写单与文本输出；RPC 正常路径和 405/403/400/413 分支；真实本机 HTTP 端口；Host 工具与内置 Skill 注册；bundle 清单与中英字典键集合；以及 0.2.0 的触发词边界、pre-step 注入、显式触发不循环、缺少原文提示、`/prose-checkup` 命令与旧宿主降级。
 - `npm run check`：`index.js`、`client.js`、`lib/core.js` 三个入口 `node --check` 全部通过。
-- `npm pack --dry-run --json`：23 个文件；公开包里只有 `references/voice-profile.md`、`references/prose-principles.md`、`references/examples.md` 三份参考，**没有** `voice-profile.local.md`、私人校准备份、测试临时目录、截图脚本或环境凭据。
+- `npm pack --dry-run --json`：`0.2.0` 清单共 **24 个文件**；公开包不包含 `voice-profile.local.md`、私人校准备份、测试临时目录、验收脚本或环境凭据；只带三份公开参考和六张文档截图。
 
 ## 真实 DSH 安装与界面验收
 
 ### 安装
 
-- **本机桌面端：**通过宿主 `plugin_manager` 的本地 bundle 安装把 `dsh-prose-checkup` 写入当前 `desktop` profile；结果 `applied`，profile 的依赖和 bundle 列表里都出现了该插件。CLI 的 `dsh plugin --profile desktop ...` 是宿主明确拒绝的互斥路径，因此没有用它改桌面 profile。
+- **本机桌面端：**0.1.0 通过宿主 `plugin_manager` 的本地 bundle 安装把 `dsh-prose-checkup` 写入当前 `desktop` profile；结果 `applied`，profile 的依赖和 bundle 列表里都出现了该插件，且依赖是链接到本仓库目录。CLI 的 `dsh plugin --profile desktop ...` 是宿主明确拒绝的互斥路径，因此没有用它改桌面 profile。0.2.0 的源码变动发生在这个已链接目录里；没有在真实桌面的登录态下逐项重跑界面，0.2.0 的运行时验收在下面的隔离 home 中完成。
 - **隔离运行：**另复制 `web` profile 到项目外的临时 `DSH_HOME`，以同一本地目录安装后，用 `dsh --profile web --port 56123 --no-open` 启动。没有在真实桌面的对话数据上做测试，也没有用未签发的登录话题绕过认证；浏览器验收走测试 home 自己生成的访问链接。
 - **全新 home 的 CLI 安装：**在空临时 `DSH_HOME` 运行 `dsh plugin --profile web add "<本地目录>"`，profile 自动初始化，`package.json` 的依赖和 `dsh.profile.bundles` 都出现该插件；启动 `--port 56124` 后，同一份 21 项浏览器验收再次全部通过。pnpm 对 `link:` 的 Cordis peer dependency 只给出警告，实际加载正常。
 - 真实宿主回包 `/api/skills/list` 包含 `zh-de-ai-writing`、其描述和 `modelInvocable: true`；`/api/pluginInventory/list` 可看到已加载的插件资源。
+
+### 0.2.0：填入、命令与前缀触发
+
+- 在隔离 home 用 `DSH_HOME=.tmp-tests\prose-v02-home` 重新安装本地仓库、以 `dsh --profile web --port 3737 --no-open` 重启（每次浏览器脚本从当前测试 home 的日志读取自己的访问链接）。`.tmp-tests/prose-v02-ui-e2e.mjs` 最终 **14 PASS / 0 FAIL / 0 console error**。
+- 空白 composer：点击面板里的「填入并关闭」后，输入框文本等于本次返回的完整 prompt，**没有自动发送**；填入状态提示不会混进草稿。已有非空草稿：第一次点击只进入确认状态，按 Esc 后旧草稿保留；再次点击「覆盖草稿并填入」才替换；确认前草稿若变化会重新确认。侧栏独立页没有 composer 时显示不可用说明而不静默失败。填入后的截图见 [06-composer-filled.png](docs/screenshots/06-composer-filled.png)。
+- `/prose-checkup` 在真实 UI 的 composer 中出现命令菜单并可执行，产生「已生成改写单并送进当前对话」成功提示和正面 notice。最初真实运行暴露了一个伪造的旧 source 形状错误：`format v4 message requires a producer-owned source kind`。将其改为 `plugin:dsh-prose-checkup` 后重启，会话文件内可解出包含完整 prompt 的 `agent/inbox/spliced` / `user/message` 事件及正确的 source。`.tmp-tests/prose-v02-command-run.mjs` 复验通过。
+- 普通消息（**不是**斜杠命令）以 `dsh-prose-checkup 深改 <合成原文>` 开头，经 UI 回车发送后页面显示「已注入上下文」；session 日志中出现 `显式调用 dsh-prose-checkup`、`改写力度：深改` 的 pre-step notice，`source.kind` 为 `plugin:dsh-prose-checkup`，且无 console error。`.tmp-tests/prose-v02-trigger-e2e.mjs` 输出 `has injected marker: true`、`has expected credential failure: true`、`persisted pre-step notice: true`。
+- 上述两条真实路径都只发到本地隔离 home，没有配置模型 API key。合法 notice 被接受后，宿主在调用模型时返回 `llm-deepseek: no API key for provider route "deepseek-official"` / `MISSING_CREDENTIAL`；界面显示该失败。因此验证到的是本地生成、填入、命令/触发解析、上下文进入本轮并持久化，不是模型改写结果或模型遵守指令的程度。
 
 ### 浏览器交互
 
@@ -46,7 +54,7 @@ npm pack --dry-run --json
 
 [入口](docs/screenshots/01-entry.png) · [体检结果](docs/screenshots/02-result.png) · [改写单](docs/screenshots/03-brief.png) · [独立整页](docs/screenshots/04-page-result.png) · [窄屏整页](docs/screenshots/05-mobile-page.png)
 
-均以合成的「AI 工具介绍」文章为输入，窗口 1440×960（窄屏图 390×900）；逐张检查过文字、布局和滚动区，没有用户对话内容。
+0.2.0 另增 [填入后的输入框](docs/screenshots/06-composer-filled.png)（1440×1000），显示已填入但未发送的合成改写单。除该图外，0.1.0 的截图均以合成的「AI 工具介绍」文章为输入，窗口 1440×960（窄屏图 390×900）；逐张检查过文字、布局和滚动区，没有用户对话内容。
 
 ## 最初 Skill 的试写复盘（去标识）
 
@@ -67,7 +75,7 @@ npm pack --dry-run --json
 
 ## 没有验证的部分
 
-- **没有**在验收环境让模型实际调用这两个工具或按改写单执行；因此不声称某个模型的改写质量分数。插件不内置模型，真实体验取决于所选模型与会话。
+- **没有**在验收环境成功让模型实际调用这两个工具或按改写单执行：隔离 home 没有模型凭据，实际会话请求以 `MISSING_CREDENTIAL` 失败。因此只验证本地体检、改写单、填入/触发路径与宿主接受上下文，不声称某个模型的改写质量分数。插件不内置模型，真实体验取决于所选模型与会话。
 - **没有**在 macOS/Linux/移动设备或非 Chrome 浏览器做运行时验收；移动端只有 390px 的 Chromium 布局测试。
 - **没有**用真实桌面的登录态做整套 UI 点击验收；桌面端只核对了安装记录，完整界面流程在隔离的 DSH web profile 上验证。宿主为预发布版本，后续版本插件 API 可能变。
 - **没有**做多用户、并发压测、超大外挂字体/高对比度屏幕阅读器验收。规则输入有 12000 字符上限，仍未声称覆盖无限输入的性能。

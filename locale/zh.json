@@ -42,7 +42,11 @@
     "briefing": "正在生成…",
     "back": "返回体检",
     "copy": "复制改写单",
-    "copyAgain": "再复制一次"
+    "copyAgain": "再复制一次",
+    "fill": "填入输入框",
+    "fillAndClose": "填入并关闭",
+    "fillAgain": "再次填入",
+    "replaceDraft": "覆盖草稿并填入"
   },
   "result": {
     "heading": "{n} 处可多看一眼",
@@ -73,7 +77,11 @@
     "copyFallback": "浏览器没让写剪贴板。已选中全文，请按 Ctrl+C / ⌘C。",
     "copyFail": "复制失败，请手动选中文本复制。",
     "empty": "先回到体检页填一段文字。",
-    "preparing": "正在整理改写单…"
+    "preparing": "正在整理改写单…",
+    "filled": "已填入当前对话的输入框。可以继续编辑，再发送。",
+    "fillConfirm": "输入框里已有草稿。再点一次「覆盖草稿并填入」会替换它。",
+    "fillUnavailable": "当前没有可用的对话输入框。请从输入框旁打开「人话体检」，或先复制改写单。",
+    "fillFail": "没能写入输入框，请先复制改写单。"
   },
   "common": {
     "error": "出了点问题",

@@ -28,6 +28,8 @@
 - 保留 `aria-*`、键盘关闭/确认、焦点返回、`inert`/隐藏态和 390px 宽独立页的无横向溢出。
 - RPC 的方法名和错误码是接口的一部分；新增字段可向后兼容，删除/重命名要先在 `CHANGELOG.md` 记录。
 - `enabled: false` 必须保持完全不注册。没有 `webServer` 或 `skills` 的 headless profile 仍应能加载工具。
+- 触发词与 `/prose-checkup` 的变更要同步 `test/trigger.test.js` 和 README；触发只认用户消息开头，notice 的 `source.kind` 要是合法的 producer-owned 字符串，绝不能注入后再自触发。没有 `commands` 或事件服务的旧宿主仍要保留面板、工具与 Skill。
+- 改填入输入框的行为时，保留「空草稿一次填入、非空草稿二次确认、草稿变化重新确认、不自动发送」以及无 composer 时的复制回退。验收脚本不要进发布包。
 
 ## 隐私红线
 

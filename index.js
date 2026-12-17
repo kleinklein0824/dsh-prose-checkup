@@ -12,6 +12,7 @@
  *
  * @module dsh-prose-checkup
  */
+import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -21,6 +22,7 @@ import {
   buildBrief,
   formatAnalysis,
   MAX_TEXT_CHARS,
+  parseProseInvocation,
   PLUGIN_NAME,
   VERSION,
 } from './lib/core.js'
@@ -33,6 +35,9 @@ export const inject = ['tools']
 
 /** Same-origin endpoint used by the web client and tests. */
 export const RPC_PATH = '/dsh-prose-checkup/api'
+
+/** Slash command that starts a rewrite in the current conversation. */
+export const COMMAND_NAME = 'prose-checkup'
 
 const MAX_BODY_BYTES = 256 * 1024
 const PLUGIN_ROOT = dirname(fileURLToPath(import.meta.url))
@@ -210,6 +215,128 @@ function writeJson(response, status, body) {
   response.end(payload)
 }
 
+function freezeValue(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value)
+    for (const child of Object.values(value)) freezeValue(child)
+  }
+  return value
+}
+
+/**
+ * Build a DSH-compatible user-role message carrying plugin context. No runtime
+ * package is imported here on purpose: this relies only on the documented
+ * Message shape, so the plugin keeps its single Cordis peer.
+ */
+function createNoticeMessage(text, summary) {
+  return freezeValue({
+    id: randomUUID(),
+    role: 'user',
+    content: [{ type: 'text', text }],
+    source: {
+      // v4 message sources use a producer-owned string. The retired wrapper
+      // shape ({ kind: 'plugin', plugin }) is rejected by the live runtime.
+      kind: `plugin:${PLUGIN_NAME}`,
+      form: 'notice',
+      summary,
+    },
+  })
+}
+
+function usageText(prefix = '/prose-checkup') {
+  return `用法：${prefix} [light|standard|deep] <原文>。例如：${prefix} deep 这段文字……（也可用「轻修/标准/深改」）`
+}
+
+function buildTriggeredNotice(parsed) {
+  if (parsed.empty) {
+    return createNoticeMessage(
+      `用户显式调用了 ${PLUGIN_NAME}（触发词：${parsed.trigger}），但消息里没有给出要改写的原文。请简短说明用法，不要假装已经改写。\n${usageText(parsed.trigger)}`,
+      '人话体检：调用成功，但缺少原文',
+    )
+  }
+  const brief = buildBrief(parsed.text, parsed.level)
+  if (!brief || brief.ok !== true) {
+    return createNoticeMessage(
+      `用户显式调用了 ${PLUGIN_NAME}，但这次输入没有生成改写单：${brief?.reason || '输入无效'}。请简短转告这个原因，并给出正确用法；不要假装已经改写。\n${usageText(parsed.trigger)}`,
+      '人话体检：输入未通过校验',
+    )
+  }
+  return createNoticeMessage(
+    `用户已通过「${parsed.trigger}」显式调用 ${PLUGIN_NAME}（人话体检）。请直接执行下面的改写单，只输出改写后的正文；不要只罗列体检线索，也不要再问是否使用插件。\n\n${brief.prompt}`,
+    `人话体检：已注入${brief.levelLabel}改写单 · ${brief.total} 处线索`,
+  )
+}
+
+function messageText(message) {
+  if (!message || !Array.isArray(message.content)) return ''
+  return message.content
+    .filter((block) => block && block.type === 'text' && typeof block.text === 'string')
+    .map((block) => block.text)
+    .join('\n')
+}
+
+/**
+ * Attach the generated brief to the very step that claimed a user's explicit
+ * trigger message. It never mutates the claimed message and only reacts to
+ * source.kind === 'user', so the injected plugin notice cannot trigger itself.
+ */
+async function handlePreStep(payload, next) {
+  const decision = await next()
+  if (!decision || decision.kind !== 'enter' || payload?.signal?.aborted) return decision
+  const extras = []
+  for (const message of Array.isArray(payload.messages) ? payload.messages : []) {
+    if (!message || message.role !== 'user' || message.source?.kind !== 'user') continue
+    let parsed
+    try {
+      parsed = parseProseInvocation(messageText(message))
+    } catch {
+      parsed = { matched: false }
+    }
+    if (!parsed.matched) continue
+    try {
+      extras.push(buildTriggeredNotice(parsed))
+    } catch (error) {
+      extras.push(
+        createNoticeMessage(
+          `用户显式调用了 ${PLUGIN_NAME}，但本地体检出错：${String(error?.message || error)}。请简短说明没有生成改写单，不要虚构结果。`,
+          '人话体检：本地体检未完成',
+        ),
+      )
+    }
+    if (extras.length >= 3) break
+  }
+  if (extras.length === 0) return decision
+  return { ...decision, messages: [...decision.messages, ...extras] }
+}
+
+function commandHandler(log) {
+  return (invocation) => {
+    const parsed = parseProseInvocation(invocation?.rawInput ?? '', { requireTrigger: false })
+    if (!parsed.matched || parsed.empty) return { kind: 'error', text: usageText() }
+    const brief = buildBrief(parsed.text, parsed.level)
+    if (!brief || brief.ok !== true) {
+      return { kind: 'error', text: `没有生成改写单：${brief?.reason || '输入无效'}` }
+    }
+    const message = createNoticeMessage(
+      `用户已通过 /${COMMAND_NAME} 显式调用 ${PLUGIN_NAME}（人话体检）。请直接执行下面的改写单，只输出改写后的正文；不要只罗列体检线索，也不要再问是否使用插件。\n\n${brief.prompt}`,
+      `人话体检：已通过命令注入${brief.levelLabel}改写单 · ${brief.total} 处线索`,
+    )
+    try {
+      if (!invocation?.agent || typeof invocation.agent.steer !== 'function') {
+        throw new Error('当前没有可用的会话')
+      }
+      invocation.agent.steer(message)
+    } catch (error) {
+      log(`steering written brief failed: ${String(error?.message || error)}`)
+      return { kind: 'error', text: `没有把改写单送进对话：${String(error?.message || error)}` }
+    }
+    return {
+      kind: 'success',
+      text: `已按「${brief.levelLabel}」生成改写单并送进当前对话。接下来由当前模型按 zh-de-ai-writing Skill 改写。`,
+    }
+  }
+}
+
 /**
  * The panel's transport. Registered only when a web server exists, so the
  * same bundle can load in a headless profile where only the two tools matter.
@@ -314,6 +441,12 @@ export function apply(ctx, config = {}) {
     registerTools()
   }
 
+  // A user can put an explicit plugin trigger at the start of a normal message.
+  // The resulting brief travels with that same step and is model-visible.
+  if (typeof ctx.on === 'function') {
+    ctx.on('agent/pre-step', (payload, next) => handlePreStep(payload, next))
+  }
+
   const registerRoute = () => {
     const webServer = typeof ctx.get === 'function' ? ctx.get('webServer') : undefined
     if (!webServer || typeof webServer.register !== 'function') return () => {}
@@ -344,6 +477,26 @@ export function apply(ctx, config = {}) {
           return () => {}
         }
       }, `${PLUGIN_NAME}: bundled skill`),
+    )
+
+    // Slash command: runs locally, then steers the brief into the conversation.
+    ctx.inject(['commands'], (hostCtx) =>
+      hostCtx.effect(() => {
+        const commands = typeof hostCtx.get === 'function' ? hostCtx.get('commands') : hostCtx.commands
+        if (!commands || typeof commands.register !== 'function') return () => {}
+        try {
+          const dispose = commands.register({
+            name: COMMAND_NAME,
+            description: '用内置人话体检为一段中文生成改写单，并送进当前对话。',
+            input: { hint: '[light|standard|deep] <原文>' },
+            handler: commandHandler(log),
+          })
+          return typeof dispose === 'function' ? dispose : () => {}
+        } catch (error) {
+          log(`registering /${COMMAND_NAME} failed: ${String(error?.message || error)}`)
+          return () => {}
+        }
+      }, `${PLUGIN_NAME}: /${COMMAND_NAME}`),
     )
   } else if (typeof ctx.effect === 'function') {
     ctx.effect(() => registerRoute(), `${PLUGIN_NAME}: rpc route`)

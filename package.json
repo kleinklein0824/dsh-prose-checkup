@@ -1,6 +1,6 @@
 {
   "name": "dsh-prose-checkup",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A DeepSeek Harness prose checkup plugin for Chinese writing: local style signals, rewrite briefs, and the bundled zh-de-ai-writing skill.",
   "type": "module",
   "main": "index.js",

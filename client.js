@@ -5,8 +5,9 @@
  * panel talks only to this plugin's same-origin Host route; it never sends the
  * text anywhere else, never uses innerHTML, and never claims to identify AI
  * authors. The prose is shown in the editor, the deterministic checkup is shown
- * as contextual clues, and the final rewrite brief is handed to the user to
- * copy into their own conversation.
+ * as contextual clues. The final rewrite brief can be put straight into the
+ * current composer, copied to the clipboard, or triggered in chat by an
+ * explicit plugin command/trigger phrase.
  *
  * The module is a plain browser script loaded by the DSH client module loader.
  * React is obtained through the loader's require, not through a bundler.
@@ -82,7 +83,11 @@ window.__ModuleLoader__.load({
           "briefing": "正在生成…",
           "back": "返回体检",
           "copy": "复制改写单",
-          "copyAgain": "再复制一次"
+          "copyAgain": "再复制一次",
+          "fill": "填入输入框",
+          "fillAndClose": "填入并关闭",
+          "fillAgain": "再次填入",
+          "replaceDraft": "覆盖草稿并填入"
         },
         "result": {
           "heading": "{n} 处可多看一眼",
@@ -113,7 +118,11 @@ window.__ModuleLoader__.load({
           "copyFallback": "浏览器没让写剪贴板。已选中全文，请按 Ctrl+C / ⌘C。",
           "copyFail": "复制失败，请手动选中文本复制。",
           "empty": "先回到体检页填一段文字。",
-          "preparing": "正在整理改写单…"
+          "preparing": "正在整理改写单…",
+          "filled": "已填入当前对话的输入框。可以继续编辑，再发送。",
+          "fillConfirm": "输入框里已有草稿。再点一次「覆盖草稿并填入」会替换它。",
+          "fillUnavailable": "当前没有可用的对话输入框。请从输入框旁打开「人话体检」，或先复制改写单。",
+          "fillFail": "没能写入输入框，请先复制改写单。"
         },
         "common": {
           "error": "出了点问题",
@@ -166,7 +175,11 @@ window.__ModuleLoader__.load({
           "briefing": "Preparing…",
           "back": "Back to checkup",
           "copy": "Copy rewrite brief",
-          "copyAgain": "Copy again"
+          "copyAgain": "Copy again",
+          "fill": "Put in composer",
+          "fillAndClose": "Put in composer & close",
+          "fillAgain": "Put in composer again",
+          "replaceDraft": "Replace draft & put it in"
         },
         "result": {
           "heading": "{n} expressions to look at",
@@ -197,7 +210,11 @@ window.__ModuleLoader__.load({
           "copyFallback": "The browser blocked the clipboard. The full text is selected: press Ctrl+C / ⌘C.",
           "copyFail": "Copy failed. Select the text and copy it manually.",
           "empty": "Go back to the checkup and enter some text first.",
-          "preparing": "Preparing the rewrite brief…"
+          "preparing": "Preparing the rewrite brief…",
+          "filled": "Added to the current composer. You can keep editing before sending.",
+          "fillConfirm": "The composer already has a draft. Click “Replace draft & put it in” once more to replace it.",
+          "fillUnavailable": "There is no current composer on this screen. Open “Plain speech” beside the composer, or copy the brief first.",
+          "fillFail": "Could not write to the composer. Copy the rewrite brief instead."
         },
         "common": {
           "error": "Something went wrong",
@@ -530,7 +547,21 @@ window.__ModuleLoader__.load({
 
     /* ------------------------------------------------------------- components */
 
+    // The composer slot supplies `useInput` and `inputActions` (the session
+    // standard kit). Calling the selector hook through this small wrapper keeps
+    // the hook order stable, while the same panel can still render from the
+    // sidebar `main` seat, where no composer is attached.
+    function CheckupExperienceWithInput(props) {
+      const liveDraft = props.useInput((state) => (state && typeof state.draft === 'string' ? state.draft : ''))
+      return h(CheckupExperienceBody, { ...props, liveDraft })
+    }
+
     function CheckupExperience(props) {
+      if (typeof props.useInput === 'function') return h(CheckupExperienceWithInput, props)
+      return h(CheckupExperienceBody, { ...props, liveDraft: '' })
+    }
+
+    function CheckupExperienceBody(props) {
       const t = makeT(props)
       const { onClose, active = true } = props
       const [view, setView] = React.useState('checkup')
@@ -544,25 +575,39 @@ window.__ModuleLoader__.load({
       const [errorAction, setErrorAction] = React.useState('check')
       const [filter, setFilter] = React.useState('all')
       const [copyState, setCopyState] = React.useState('')
+      const [fillState, setFillState] = React.useState('')
 
       const textareaRef = React.useRef(null)
       const promptRef = React.useRef(null)
       const copyBtnRef = React.useRef(null)
+      const fillBtnRef = React.useRef(null)
+      const confirmDraftRef = React.useRef(null)
       const seqRef = React.useRef(0)
       const editorId = React.useId()
       const titleId = React.useId()
 
       const stale = Boolean(analysis) && checkedText !== text
       const locked = busy !== ''
+      const inputActions = props.inputActions
+      const canFill = Boolean(inputActions && typeof inputActions.setDraft === 'function')
+      const liveDraft = typeof props.liveDraft === 'string' ? props.liveDraft : ''
+      const draftHasText = liveDraft.trim() !== ''
 
       React.useEffect(() => {
         if (!active) return undefined
         const timer = window.setTimeout(() => {
-          if (view === 'brief' && copyBtnRef.current) copyBtnRef.current.focus()
+          if (view === 'brief' && canFill && fillBtnRef.current) fillBtnRef.current.focus()
+          else if (view === 'brief' && copyBtnRef.current) copyBtnRef.current.focus()
           else if (view === 'checkup' && textareaRef.current) textareaRef.current.focus()
         }, 0)
         return () => window.clearTimeout(timer)
-      }, [active, view])
+      }, [active, view, canFill])
+
+      React.useEffect(() => {
+        if (active) return
+        setFillState('')
+        confirmDraftRef.current = null
+      }, [active])
 
       function handleTextChange(event) {
         setText(String(event.target.value || ''))
@@ -580,6 +625,8 @@ window.__ModuleLoader__.load({
         setErrorAction('check')
         setView('checkup')
         setCopyState('')
+        setFillState('')
+        confirmDraftRef.current = null
         window.setTimeout(() => {
           if (textareaRef.current) textareaRef.current.focus()
         }, 0)
@@ -597,6 +644,8 @@ window.__ModuleLoader__.load({
         setErrorAction('check')
         setView('checkup')
         setCopyState('')
+        setFillState('')
+        confirmDraftRef.current = null
         window.setTimeout(() => {
           if (textareaRef.current) textareaRef.current.focus()
         }, 0)
@@ -656,6 +705,8 @@ window.__ModuleLoader__.load({
           }
           setBrief(result)
           setCopyState('')
+          setFillState('')
+          confirmDraftRef.current = null
           setView('brief')
         } finally {
           if (seqRef.current === seq) setBusy('')
@@ -705,6 +756,50 @@ window.__ModuleLoader__.load({
             setCopyState('fail')
           }
         }
+      }
+
+      function fillIntoComposer() {
+        const prompt = brief && typeof brief.prompt === 'string' ? brief.prompt : ''
+        if (!prompt) {
+          setFillState('fail')
+          return
+        }
+        if (!canFill) {
+          setFillState('unavailable')
+          return
+        }
+        if (liveDraft === prompt) {
+          setFillState('filled')
+          if (typeof onClose === 'function') onClose()
+          return
+        }
+        // Replacing a non-empty composer draft is destructive, so it always
+        // takes a second explicit click. If the draft changes in between, ask
+        // again for the new text instead of overwriting something unreviewed.
+        if (draftHasText) {
+          const alreadyConfirmed = fillState === 'confirm' && confirmDraftRef.current === liveDraft
+          if (!alreadyConfirmed) {
+            confirmDraftRef.current = liveDraft
+            setFillState('confirm')
+            return
+          }
+        }
+        try {
+          inputActions.setDraft(prompt)
+        } catch {
+          setFillState('fail')
+          return
+        }
+        confirmDraftRef.current = null
+        setFillState('filled')
+        if (typeof onClose === 'function') onClose()
+      }
+
+      function goBack() {
+        setCopyState('')
+        setFillState('')
+        confirmDraftRef.current = null
+        setView('checkup')
       }
 
       function retryFailed() {
@@ -958,6 +1053,21 @@ window.__ModuleLoader__.load({
         const copied = copyState === 'done' || copyState === 'fallback'
         let status = ''
         if (copyState) status = t(`brief.${copyState === 'done' ? 'copied' : copyState === 'fallback' ? 'copyFallback' : 'copyFail'}`)
+        let fillStatus = ''
+        let fillTone
+        if (fillState === 'filled') {
+          fillStatus = t('brief.filled')
+          fillTone = 'done'
+        } else if (fillState === 'confirm') {
+          fillStatus = t('brief.fillConfirm')
+          fillTone = 'fallback'
+        } else if (fillState === 'unavailable') {
+          fillStatus = t('brief.fillUnavailable')
+          fillTone = 'fail'
+        } else if (fillState === 'fail') {
+          fillStatus = t('brief.fillFail')
+          fillTone = 'fail'
+        }
         return h(
           React.Fragment,
           null,
@@ -966,10 +1076,7 @@ window.__ModuleLoader__.load({
             {
               type: 'button',
               className: 'dsh-pc-back',
-              onClick: () => {
-                setCopyState('')
-                setView('checkup')
-              },
+              onClick: goBack,
             },
             '← ',
             t('action.back'),
@@ -1015,12 +1122,28 @@ window.__ModuleLoader__.load({
             },
             status,
           ),
+          fillStatus
+            ? h(
+                'p',
+                {
+                  className: 'dsh-pc-copystatus',
+                  'data-state': fillTone,
+                  role: 'status',
+                  'aria-live': 'polite',
+                },
+                fillStatus,
+              )
+            : null,
         )
       }
 
       let footer
       if (view === 'brief') {
         const copied = copyState === 'done' || copyState === 'fallback'
+        const confirmingFill = fillState === 'confirm' && draftHasText
+        let fillLabel = canFill ? (onClose ? t('action.fillAndClose') : t('action.fill')) : t('action.fill')
+        if (confirmingFill) fillLabel = t('action.replaceDraft')
+        else if (fillState === 'filled') fillLabel = t('action.fillAgain')
         footer = h(
           React.Fragment,
           null,
@@ -1045,10 +1168,7 @@ window.__ModuleLoader__.load({
               {
                 type: 'button',
                 className: 'dsh-pc-btn',
-                onClick: () => {
-                  setCopyState('')
-                  setView('checkup')
-                },
+                onClick: goBack,
               },
               t('action.back'),
             ),
@@ -1062,6 +1182,17 @@ window.__ModuleLoader__.load({
               },
               COPY_ICON,
               copied ? t('action.copyAgain') : t('action.copy'),
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                ref: fillBtnRef,
+                className: canFill ? 'dsh-pc-btn primary' : 'dsh-pc-btn',
+                onClick: fillIntoComposer,
+                title: canFill ? undefined : t('brief.fillUnavailable'),
+              },
+              fillLabel,
             ),
           ),
         )

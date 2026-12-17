@@ -2,6 +2,30 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的写法；版本号采用 [Semantic Versioning](https://semver.org/lang/zh-CN/)。在 1.0 前，接口和插件清单仍可能随 DSH 的快速变化调整。
 
+## [0.2.0] - 2026-12-17
+
+把改写单接回当前对话。核心分析规则和改写单正文保持 0.1.0 的边界，不引入语料库、向量库或模型调用。
+
+### 新增
+
+- 输入框旁面板的改写单页新增「填入并关闭」：用 composer slot 的 `inputActions.setDraft()` 把完整改写单写回当前输入框，不自动发送；输入框已有非空草稿时必须再次确认，草稿变化会重新确认。侧栏独立页保留复制，不假装有输入框。
+- Host 注册 `/prose-checkup [light|standard|deep] <原文>` 斜杠命令（也接受「轻修 / 标准 / 深改」）；在本地生成改写单并通过当前 agent 注入对话，返回成功/错误说明。
+- `agent/pre-step` 支持普通消息开头的显式触发：`dsh-prose-checkup`、`prose-checkup`、`zh-de-ai-writing`、`人话体检`、`文风体检`，可带可选中文请求前缀与力度。只处理用户原始消息开头，不匹配正文中提及，不匹配自己注入的 notice；缺少原文或输入超限时明确说明。
+- 触发与命令生成的消息遵循 session format v4 的 producer-owned source：`kind: "plugin:dsh-prose-checkup"`、`form: "notice"`；附在本轮决策的 notice 与命令的 steer 均已通过真实会话接受。
+- 新增 `test/trigger.test.js` 等共 6 项测试；0.2.0 共 32 项 `node:test` 通过。验证记录补上 14 项填入 UI 断言、真实命令与普通消息前缀注入、会话持久化及缺少模型凭据的边界。
+- README 新增「为什么不需要语料库或知识库」和显式触发说明，更新截图、测试与验证数字。
+
+### 变更
+
+- 版本、health RPC 与 `VERSION` 同步为 `0.2.0`。
+- 改写单页面在带 composer 的环境中优先聚焦「填入并关闭」，同时保留复制按钮与回退状态。
+
+### 已知限制
+
+- 显式触发的识别只做本地、规则式的前缀匹配，不做意图分类；非开头的调用或更自由的措辞不会自动触发，可改用 `/prose-checkup`、工具或直接发送 Skill 指令。
+- 同一轮至多附加 3 条触发 notice。宿主不提供 command 或事件能力时，该能力不可用，面板/工具/Skill 不受影响。
+- 真实改写仍需宿主配置的模型。验收环境未配置模型凭据，只验证到合法上下文被接受；未验证实际改写质量。
+
 ## [0.1.0] - 2026-12-17
 
 首个公开插件版本。

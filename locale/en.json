@@ -42,7 +42,11 @@
     "briefing": "Preparing…",
     "back": "Back to checkup",
     "copy": "Copy rewrite brief",
-    "copyAgain": "Copy again"
+    "copyAgain": "Copy again",
+    "fill": "Put in composer",
+    "fillAndClose": "Put in composer & close",
+    "fillAgain": "Put in composer again",
+    "replaceDraft": "Replace draft & put it in"
   },
   "result": {
     "heading": "{n} expressions to look at",
@@ -73,7 +77,11 @@
     "copyFallback": "The browser blocked the clipboard. The full text is selected: press Ctrl+C / ⌘C.",
     "copyFail": "Copy failed. Select the text and copy it manually.",
     "empty": "Go back to the checkup and enter some text first.",
-    "preparing": "Preparing the rewrite brief…"
+    "preparing": "Preparing the rewrite brief…",
+    "filled": "Added to the current composer. You can keep editing before sending.",
+    "fillConfirm": "The composer already has a draft. Click “Replace draft & put it in” once more to replace it.",
+    "fillUnavailable": "There is no current composer on this screen. Open “Plain speech” beside the composer, or copy the brief first.",
+    "fillFail": "Could not write to the composer. Copy the rewrite brief instead."
   },
   "common": {
     "error": "Something went wrong",
