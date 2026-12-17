@@ -1,0 +1,12 @@
+node_modules/
+*.tgz
+*.log
+.DS_Store
+Thumbs.db
+__pycache__/
+coverage/
+# Local voice calibration is private and never published or packed.
+references/voice-profile.local.md
+.local/
+.env
+.env.*

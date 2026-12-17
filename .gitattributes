@@ -1,0 +1,3 @@
+# Keep source, Markdown and config at LF in every checkout.
+* text=auto eol=lf
+*.png binary

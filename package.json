@@ -1,0 +1,66 @@
+{
+  "name": "dsh-prose-checkup",
+  "version": "0.1.0",
+  "description": "A DeepSeek Harness prose checkup plugin for Chinese writing: local style signals, rewrite briefs, and the bundled zh-de-ai-writing skill.",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib/",
+    "SKILL.md",
+    "references/prose-principles.md",
+    "references/voice-profile.md",
+    "references/examples.md",
+    "locale/",
+    "docs/",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "LICENSE"
+  ],
+  "icon": "./icon.svg",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.0.4"
+  },
+  "scripts": {
+    "check": "node --check index.js && node --check client.js && node --check lib/core.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "zh-de-ai-writing",
+    "chinese-writing",
+    "writing-checkup",
+    "prose",
+    "editing"
+  ],
+  "license": "MIT"
+}

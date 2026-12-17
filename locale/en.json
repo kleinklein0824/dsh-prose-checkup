@@ -1,0 +1,84 @@
+{
+  "meta": {
+    "title": "Plain speech · Chinese writing checkup",
+    "description": "Open a Chinese writing checkup from the composer or sidebar: local, contextual signals for boilerplate, empty praise, hollow intensifiers, jargon, and unsupported effect claims, plus a rewrite brief for DeepSeek. Bundles the zh-de-ai-writing skill and tool; preserves facts, limits and voice. It does not identify AI authors or bypass detectors."
+  },
+  "button": {
+    "label": "Plain speech",
+    "title": "Open Plain speech — Chinese writing checkup",
+    "aria": "Plain speech: open the Chinese writing checkup"
+  },
+  "panel": {
+    "eyebrow": "Chinese de-AI writing",
+    "brand": "Plain speech",
+    "subtitle": "Chinese writing checkup",
+    "intro": "Paste a passage, see where it sounds templated, then decide what to change.",
+    "boundary": "No authorship verdict · No invented evidence",
+    "privacy": "The checkup runs on this machine only: no network, no storage. Text reaches the model only after you send it in chat."
+  },
+  "editor": {
+    "label": "Original text",
+    "placeholder": "Paste Chinese prose here… (code, links and quoted text are skipped)",
+    "charCount": "{n} / {max}",
+    "sample": "Use an example",
+    "clear": "Clear",
+    "shortcut": "Ctrl / ⌘ + Enter to check",
+    "required": "Write or paste some Chinese text first."
+  },
+  "level": {
+    "label": "Rewrite strength",
+    "light": "Light",
+    "standard": "Standard",
+    "deep": "Deep",
+    "lightHint": "Touch only the clearest filler and keep the structure.",
+    "standardHint": "Remove templates and empty praise; rewrite mechanical sentences.",
+    "deepHint": "Restructure freely, but keep every detail and boundary."
+  },
+  "action": {
+    "check": "Check this text",
+    "recheck": "Check again",
+    "checking": "Checking…",
+    "brief": "Build rewrite brief",
+    "briefing": "Preparing…",
+    "back": "Back to checkup",
+    "copy": "Copy rewrite brief",
+    "copyAgain": "Copy again"
+  },
+  "result": {
+    "heading": "{n} expressions to look at",
+    "none": "No rule triggered",
+    "note": "Style signals are not a verdict. Read them in context; there is no need to change every one.",
+    "cleanNote": "This may already be good writing, or it may simply sit outside the lexicon. Rules only point at candidates.",
+    "stale": "The original text has changed. Check again so the result matches it.",
+    "filterAll": "All",
+    "protected": "Skipped {code} code span(s), {links} link(s), {quotes} quote(s)",
+    "truncated": "Showing the first {shown} of {total} matches.",
+    "emptyGroup": "No matches in this group."
+  },
+  "group": {
+    "template": "Template frame",
+    "hollow": "Empty praise & hype",
+    "degree": "Intensifiers",
+    "jargon": "Jargon",
+    "evidence": "Claims to verify"
+  },
+  "finding": {
+    "line": "Line {line} · Col {col}"
+  },
+  "brief": {
+    "heading": "Rewrite brief for DeepSeek",
+    "intro": "It carries the checkup, the strength and the original text. Read it once before sending.",
+    "warning": "Keep numbers, conditions, negations, quotations, code and links intact. Never invent missing data.",
+    "copied": "Copied. Go back to the composer, paste, and send it to DeepSeek.",
+    "copyFallback": "The browser blocked the clipboard. The full text is selected: press Ctrl+C / ⌘C.",
+    "copyFail": "Copy failed. Select the text and copy it manually.",
+    "empty": "Go back to the checkup and enter some text first.",
+    "preparing": "Preparing the rewrite brief…"
+  },
+  "common": {
+    "error": "Something went wrong",
+    "offline": "Cannot reach the host. Check that the plugin is enabled.",
+    "close": "Close",
+    "retry": "Retry"
+  }
+}

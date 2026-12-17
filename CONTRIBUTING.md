@@ -1,0 +1,42 @@
+# 参与贡献
+
+谢谢愿意帮忙。这个项目很小，目标是把中文文风提示做得**可靠、可解释、可关掉**，而不是扩大成 AI 检测器。
+
+## 本地开发
+
+- 需要 Node.js ≥ 20（验证环境 Node 26.7、npm 12.0.2）；不需要安装依赖、不需要构建。
+- 改完先跑：
+
+  ```powershell
+  npm test
+  npm run check
+  npm pack --dry-run
+  ```
+
+- 真实 DSH 中验收 UI 时，优先用临时 `DSH_HOME` 起一个隔离的 web profile；不要拿真实用户数据或桌面 profile 做破坏性测试。测试端口用 `--port 0` 或专用端口，并给临时目录写服务的 URL/token 留好清理边界，不要提交到仓库。
+
+## 改规则时
+
+1. 在 `lib/core.js` 里加/改规则，保持纯函数、确定性，不读文件、不联网、不调用模型。
+2. 至少补一个会命中的真例句和一个不应命中的边界句；若改动重叠优先级、位置或保护逻辑，补对应的回归测试。
+3. 规则提示要说“可能”“可留意”，不能把效果/属性主张直接判成假话或 AI 写作。涉及引用、代码、链接、数字和否定时尤其保守。
+4. 只在 `client.js` 里重做展示，不要把一份扫描逻辑复制到客户端。
+5. 用户可见文案同时改 `locale/zh.json` 与 `locale/en.json`；`npm test` 会检查键集合一致。
+
+## 改 UI 或 RPC 时
+
+- 保留 `aria-*`、键盘关闭/确认、焦点返回、`inert`/隐藏态和 390px 宽独立页的无横向溢出。
+- RPC 的方法名和错误码是接口的一部分；新增字段可向后兼容，删除/重命名要先在 `CHANGELOG.md` 记录。
+- `enabled: false` 必须保持完全不注册。没有 `webServer` 或 `skills` 的 headless profile 仍应能加载工具。
+
+## 隐私红线
+
+**不要提交**：私人语气画像、原始聊天记录、测试用的真实用户原文、个人目录绝对路径、API key/token、带账号信息的截图、`.env`、`.local`、`*.local.md`。公开示例必须是合成的。如果要在本机保留 `references/voice-profile.local.md`，确认它被 `.gitignore` 忽略，且 `npm pack --dry-run` 的文件清单里没有它。
+
+发现隐私或安全问题，按 [SECURITY.md](SECURITY.md) 私下报告，不要先开公开 issue。
+
+## 提交与许可
+
+- 提交前查看 `git diff --check` 与 `git status`，只带本次修改；不要顺手重排大文件。
+- commit 用清楚的一句话说明改动和原因（示例见 `git log`）。
+- 贡献即表示同意以 [MIT License](LICENSE) 授权你的贡献；请不要加入你无权授权的文本、代码或图片。

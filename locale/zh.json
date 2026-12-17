@@ -1,0 +1,84 @@
+{
+  "meta": {
+    "title": "人话 · 中文写作体检",
+    "description": "在会话输入框旁或左侧栏打开中文写作体检：本地标出模板骨架、空评价、空程度词、行话和缺依据的效果主张，生成给 DeepSeek 的改写单。附 zh-de-ai-writing Skill 与工具，保留事实、边界和语气；不判定 AI 作者，也不承诺绕过检测。"
+  },
+  "button": {
+    "label": "人话体检",
+    "title": "打开「人话」中文写作体检",
+    "aria": "人话：打开中文写作体检面板"
+  },
+  "panel": {
+    "eyebrow": "中文去 AI 味",
+    "brand": "人话",
+    "subtitle": "中文写作体检",
+    "intro": "粘贴一段文字，看看哪里像套话，再决定怎么改。",
+    "boundary": "不判 AI 作者 · 不替原文补证据",
+    "privacy": "体检只在本机进行，不联网、不落盘。发进对话后，才会被模型读取。"
+  },
+  "editor": {
+    "label": "原文",
+    "placeholder": "把中文稿子贴在这里…（代码、链接和引号内的引用会跳过）",
+    "charCount": "{n} / {max}",
+    "sample": "填入示例",
+    "clear": "清空",
+    "shortcut": "Ctrl / ⌘ + Enter 体检",
+    "required": "先写点或贴点中文，再来体检。"
+  },
+  "level": {
+    "label": "改写力度",
+    "light": "轻修",
+    "standard": "标准",
+    "deep": "深改",
+    "lightHint": "只动最明显的套话，保住原结构。",
+    "standardHint": "删模板和空评价，重写机械句。",
+    "deepHint": "可重搭结构，细节与边界一个都不能丢。"
+  },
+  "action": {
+    "check": "体检这段文字",
+    "recheck": "重新体检",
+    "checking": "正在体检…",
+    "brief": "带走改写单",
+    "briefing": "正在生成…",
+    "back": "返回体检",
+    "copy": "复制改写单",
+    "copyAgain": "再复制一次"
+  },
+  "result": {
+    "heading": "{n} 处可多看一眼",
+    "none": "没有撞上规则",
+    "note": "文风线索不是判决书。按语境判断，不必逐条改。",
+    "cleanNote": "这可能是好文字，也可能只是没撞上词表——规则只做提示。",
+    "stale": "原文改过了。重新体检后，结果才对得上。",
+    "filterAll": "全部",
+    "protected": "已跳过 {code} 段代码、{links} 个链接、{quotes} 处引用",
+    "truncated": "只显示前 {shown} 处，共 {total} 处。",
+    "emptyGroup": "这一类没有命中。"
+  },
+  "group": {
+    "template": "模板骨架",
+    "hollow": "空评价与夸张",
+    "degree": "程度词",
+    "jargon": "行话",
+    "evidence": "待核实的主张"
+  },
+  "finding": {
+    "line": "第 {line} 行 · 第 {col} 列"
+  },
+  "brief": {
+    "heading": "给 DeepSeek 的改写单",
+    "intro": "它会带上这份体检、力度和原文。发出去之前，你可以先看一眼。",
+    "warning": "原样保留：数字、条件、否定、引用、代码和链接。原文没有的数据，不补。",
+    "copied": "已复制。回到会话输入框，粘贴并发给 DeepSeek。",
+    "copyFallback": "浏览器没让写剪贴板。已选中全文，请按 Ctrl+C / ⌘C。",
+    "copyFail": "复制失败，请手动选中文本复制。",
+    "empty": "先回到体检页填一段文字。",
+    "preparing": "正在整理改写单…"
+  },
+  "common": {
+    "error": "出了点问题",
+    "offline": "没有连上宿主，请确认插件已启用。",
+    "close": "关闭",
+    "retry": "重试"
+  }
+}
