@@ -12,6 +12,7 @@
 - `npm run check`：通过（`index.js`、`client.js`、`lib/core.js`、`eval/run.mjs`、`eval/run-eval.mjs`、`eval/scorer.mjs`、`scripts/verify-pack.mjs` 语法检查全部通过）。
 - `npm run eval:dry`：**16 / 16 通过**；每例提示词检查 16/16；新用例 `academic-outline-deep-rewrite` 硬约束 80/80、负向守卫 2/2，`academic-outline-deep-review` 硬约束 102/102、负向守卫 5/5（原始输入、删原句、删整节、空围栏、围栏塞旁白）；全部为本地合成文本与确定性断言，不联网、不需要密钥。
 - `npm run eval:offline`：旧版 6 例 smoke **6 / 6 通过**；`npm run pack:check`：`0.5.0` 公开文件 **24 个**，无测试、评测、脚本、CI 或私人文件泄漏。
+- **本地部署同步（发布后回验）**：DSH 桌面 profile（`C:\Users\Klein\.dsh\profiles\desktop`）的 `dsh-prose-checkup` 是指向本仓库的 `link:` 依赖；链接解析到的 `package.json` 版本为 `0.5.0`，其 `README.md`、`CHANGELOG.md`、`SKILL.md` 与 `references/examples.md` 已是 0.5.0 内容。通过宿主插件管理对 `include:dsh-prose-checkup` 先关闭再启用（均返回 `applied`），重新注册后本会话技能目录中 `zh-de-ai-writing` 随之消失并恢复。运行中宿主对 `/dsh-prose-checkup/api` 的未带凭据请求仍返回 401（宿主统一鉴权），本次没有在桌面宿主内直接调用 `prose_brief` / `prose_checkup` 来实测新提示词，本地重载的证明限于插件重新注册、链接版本与文档内容；规则命中与提示词文案由 `npm test`、`npm run eval:dry` 的离线校验覆盖。
 - **范围与限制**：本次**没有调用任何外部真实模型 API**，未重新发起真实模型评测；离线样例与评分器只证明提示词契约、规则正反例与合成样例的自洽，不证明真实模型已稳定执行“无损拆骨架”，也不构成对作者身份或文本 AI 生成概率的判断。演示用学术大纲文本为合成材料；规则阈值（尤其 `enumeration-chain` 的 5 项/3 处、`layered-labels` 的 2 次、自指的 3 次/800 字符）是保守启发式，可能漏检更长或更隐蔽的模板，也可能在高度形式化的合法学术文章中给出可忽略的提示——它们只供作者复查，不自动改写。
 
 ## 0.4.1：修复“只要审校意见”时提示词各段不一致
