@@ -149,14 +149,33 @@ test('tools declare the text limit and execute the same core', async () => {
   assert.equal(checked.kind, 'analysis')
   assert.equal(checked.level, 'deep')
   assert.ok(checked.total > 0)
-  assert.match(checkup.output.render({}, checked), /文风体检：找到/)
+  const checkupBlocks = checkup.output.render({}, checked)
+  assert.equal(Array.isArray(checkupBlocks), true)
+  assert.equal(checkupBlocks[0].type, 'text')
+  assert.match(checkupBlocks[0].text, /文风体检：找到/)
 
   const briefed = await brief.execute({ text: '这是一段普通的话。', level: 'light' })
   assert.equal(briefed.ok, true)
   assert.equal(briefed.kind, 'brief')
   assert.match(briefed.prompt, /改写力度：轻修/)
-  assert.match(brief.output.render({}, briefed), /改写单已生成（轻修/)
-  assert.match(brief.output.render({}, briefed), /这是一段普通的话/)
+  const briefBlocks = brief.output.render({}, briefed)
+  assert.equal(Array.isArray(briefBlocks), true)
+  assert.equal(briefBlocks[0].type, 'text')
+  assert.match(briefBlocks[0].text, /改写单已生成（轻修/)
+  assert.match(briefBlocks[0].text, /这是一段普通的话/)
+  const failedBlocks = brief.output.render({}, { ok: false, reason: '输入无效' })
+  assert.deepEqual(failedBlocks, [{ type: 'text', text: '输入无效' }])
+  const englishBlocks = brief.output.render({}, {
+    ok: true,
+    lang: 'en',
+    mode: 'review',
+    levelLabel: 'Standard',
+    total: 2,
+    prompt: 'REVIEW PROMPT',
+  })
+  assert.equal(englishBlocks[0].type, 'text')
+  assert.match(englishBlocks[0].text, /^Review brief ready \(Standard, 2 style clues\)/)
+  assert.match(englishBlocks[0].text, /REVIEW PROMPT$/)
 })
 
 test('apply with enabled=false touches nothing', () => {

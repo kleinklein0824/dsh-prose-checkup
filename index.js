@@ -105,6 +105,12 @@ const OUTPUT_SCHEMA = {
   required: ['ok'],
 }
 
+// The live DSH tool contract renders content-block arrays, not bare strings.
+// Keep this tiny adapter so both the host and the tests exercise the same shape.
+function textBlocks(text) {
+  return [{ type: 'text', text: String(text) }]
+}
+
 const TOOLS = Object.freeze([
   Object.freeze({
     name: 'prose_checkup',
@@ -138,7 +144,7 @@ const TOOLS = Object.freeze([
     },
     output: {
       schema: OUTPUT_SCHEMA,
-      render: (_args, value) => formatAnalysis(value),
+      render: (_args, value) => textBlocks(formatAnalysis(value)),
     },
     async execute(args) {
       return analyzeText(args?.text, { level: args?.level, lang: args?.lang })
@@ -203,7 +209,7 @@ const TOOLS = Object.freeze([
       schema: OUTPUT_SCHEMA,
       render: (_args, value) => {
         if (!value || value.ok !== true) {
-          return value?.reason || '改写单生成失败。'
+          return textBlocks(value?.reason || '改写单生成失败。')
         }
         const english = value.lang === 'en'
         const review = value.mode === 'review'
@@ -212,9 +218,9 @@ const TOOLS = Object.freeze([
         const verb = review ? '审校' : '改写'
         const verbEn = review ? 'review' : 'rewrite'
         if (english) {
-          return `${review ? 'Review' : 'Rewrite'} brief ready (${label}, ${value.total} style clues). Paste the prompt below into the model that should ${verbEn} the text; attach the zh-de-ai-writing Skill if you can.\n\n${value.prompt}`
+          return textBlocks(`${review ? 'Review' : 'Rewrite'} brief ready (${label}, ${value.total} style clues). Paste the prompt below into the model that should ${verbEn} the text; attach the zh-de-ai-writing Skill if you can.\n\n${value.prompt}`)
         }
-        return `${noun}已生成（${label}，${value.total} 处线索）。把下面的 prompt 原样交给要${verb}的模型即可；建议同时附上 zh-de-ai-writing Skill。\n\n${value.prompt}`
+        return textBlocks(`${noun}已生成（${label}，${value.total} 处线索）。把下面的 prompt 原样交给要${verb}的模型即可；建议同时附上 zh-de-ai-writing Skill。\n\n${value.prompt}`)
       },
     },
     async execute(args) {

@@ -25,6 +25,7 @@
 
 ### 修复
 
+- 工具渲染器适配 DSH 真实 `output.render` 契约：`prose_checkup` 与 `prose_brief` 改为返回 content block 数组 `[{ type: 'text', text }]`（包括失败、中文、英文与审校分支），修复桌面宿主实际调用时报 `content.some is not a function`；Host 测试同步断言数组形状与文本内容。
 - 较老 Cordis 宿主没有 `ctx.inject` 时，通过 `ctx.get('commands')` 或 `ctx.commands` 也能注册 `/prose-checkup`，不再静默漏掉命令。
 - 评测脚本现在会拒绝重复用例、无效正则、字段缺失以及数量漂移；真实请求缺少 `EVAL_API_KEY` 时返回退出码 2，单个用例的网络或解析错误会记录后继续，不自动重试。
 - RPC 来源校验补上 `Sec-Fetch-Site: cross-site` 拒绝（403 `FORBIDDEN_ORIGIN`）；意外异常改为白名单错误名/码的脱敏 500，原始异常消息、堆栈或用户文本不再进入响应或插件日志；`health` 增加布尔值 `hasLocalVoiceProfile` 且仍不暴露文件路径或内容。
