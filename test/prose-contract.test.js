@@ -108,3 +108,29 @@ test('review mode asks for itemized findings followed by a faithful copy-ready f
   assert.match(contextual.prompt, /块内只放完整改写全文/)
   assert.ok(contextual.prompt.endsWith(`<source_text>\n${input}\n</source_text>`))
 })
+
+test('review prompt keeps the comments-only exception consistent across focus and clue lines', () => {
+  const plain = '今天下午三点开会，请把上季度的数字带上。'
+  for (const lang of ['zh', 'en']) {
+    for (const level of ['light', 'standard', 'deep']) {
+      const brief = buildBrief(plain, level, {
+        mode: 'review',
+        lang,
+        context: '只要审校意见，不要成稿。',
+      })
+      assert.equal(brief.ok, true)
+      assert.match(brief.prompt, /唯一例外|The only exception/)
+      assert.doesNotMatch(
+        brief.prompt,
+        /仍附可直接复制的完整改写稿|照样在指定标题下附上完整|照样附上完整成稿|Still append the complete, copy-ready final passage|then still append the complete rewrite block|still append the complete copy-ready rewrite/,
+      )
+    }
+  }
+
+  const zh = buildBrief(plain, 'light', { mode: 'review' })
+  assert.match(zh.prompt, /按上方要求 1 需要附定稿时，仍须附上完整成稿/)
+  assert.match(zh.prompt, /是否附完整成稿、何时省略，按上方要求 1 的约定执行/)
+  const en = buildBrief(plain, 'light', { mode: 'review', lang: 'en' })
+  assert.match(en.prompt, /when requirement 1 calls for a final passage, still append the complete rewrite block/)
+  assert.match(en.prompt, /Include the complete copy-ready rewrite only as requirement 1 above provides/)
+})

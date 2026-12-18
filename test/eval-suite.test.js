@@ -542,9 +542,9 @@ test('CLI dry-run, help, missing-key, and unknown-flag exit codes are usable and
   assert.match(badErr.join('\n'), /未知参数/)
 })
 
-test('package metadata exposes eval scripts, keeps version 0.4.0, and never publishes eval/', async () => {
+test('package metadata exposes eval scripts, keeps version 0.4.1, and never publishes eval/', async () => {
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
-  assert.equal(pkg.version, '0.4.0')
+  assert.equal(pkg.version, '0.4.1')
   assert.equal(pkg.scripts.eval, 'node eval/run-eval.mjs')
   assert.equal(pkg.scripts['eval:dry'], 'node eval/run-eval.mjs --dry-run')
   assert.equal(pkg.scripts['eval:offline'], 'node eval/run.mjs --offline')

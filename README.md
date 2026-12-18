@@ -1,6 +1,6 @@
 # 人话 · dsh-prose-checkup
 
-[![tests](https://img.shields.io/badge/tests-104_passing-2f6f4e)](#开发与测试) [![node](https://img.shields.io/badge/node-%3E%3D20-3c873a)](#开发与测试) [![license](https://img.shields.io/badge/license-MIT-555)](#许可)
+[![tests](https://img.shields.io/badge/tests-105_passing-2f6f4e)](#开发与测试) [![node](https://img.shields.io/badge/node-%3E%3D20-3c873a)](#开发与测试) [![license](https://img.shields.io/badge/license-MIT-555)](#许可)
 
 源码与问题反馈：[github.com/kleinklein0824/dsh-prose-checkup](https://github.com/kleinklein0824/dsh-prose-checkup)
 
@@ -53,7 +53,7 @@
 
 要求：DeepSeek Harness `0.3.0-rc.3` 上测试通过；Node.js ≥ 20；包声明 `@deepseek-ai/cordis ~4.0.4` 为 peer 依赖，无需在插件仓库里另行安装。
 
-当前采用 MIT 许可，源码在 GitHub 公开维护，可直接作为本地插件安装；尚未发布到 npm。每个版本同时提供 GitHub Release 的 `v0.4.0` 等标签与打包附件，发布说明见 [`CHANGELOG.md`](CHANGELOG.md)。若之后发布到 npm，会在此更新安装方式。
+当前采用 MIT 许可，源码在 GitHub 公开维护，可直接作为本地插件安装；尚未发布到 npm。每个版本同时提供 GitHub Release 的 `v0.4.1` 等标签与打包附件，发布说明见 [`CHANGELOG.md`](CHANGELOG.md)。若之后发布到 npm，会在此更新安装方式。
 
 ### DeepSeek Harness 桌面端
 
@@ -74,7 +74,7 @@ dsh plugin --profile web add "C:\path\to\dsh-prose-checkup"
 
 # 或者先打成包，再安装产物
 npm pack
-dsh plugin --profile web add "C:\path\to\dsh-prose-checkup-0.4.0.tgz"
+dsh plugin --profile web add "C:\path\to\dsh-prose-checkup-0.4.1.tgz"
 ```
 
 目录安装会把本机路径链接进 profile，适合本地开发；tgz 是独立快照，适合分发。安装或更新后，按宿主提示重载插件或重启对应 DSH 服务。卸载、禁用和更新统一走应用内插件管理界面。
@@ -197,7 +197,7 @@ npm run eval:offline
 npm run pack:check
 ```
 
-- `npm test`：目前 104 项通过。覆盖空/超长/非字符串输入、五组规则及优先级重叠、代码/链接/HTML/引文保护与未闭合围栏、短修辞引号与同句证据边界、公文空转/加粗清单墙/网感口头禅和技术词排除、emoji 的 UTF-16 位置、CRLF、确定性、改写单文本与动态原文边界、长文合并与全篇分层采样、review/rewrite 双模式与 context/ignoreIds、英文规则与校验文案、RPC 错误分支、宿主注册桩、Skill frontmatter、显式触发词解析（含自然中文请求桥接与斜杠命令不剥离）、`agent/pre-step` 注入（含长文紧凑引用、原消息不变与 `embedLongBrief` 覆盖）、`/prose-checkup` 命令（含旧宿主 commands 兼容）、跨站 `Sec-Fetch-Site` 拒绝与 500 错误脱敏、“只交改写正文、不得要求依据缺口/删改附注”的提示词与文档契约回归、客户端填入状态、新旧两套评测器正反守卫、v0.4.0 14 组真实评测套件的提示词/评分/审校双交付与定稿保真/失败处理/密钥脱敏/输出不落盘默认行为，以及 `npm pack` 公开文件白名单。
+- `npm test`：目前 105 项通过。覆盖空/超长/非字符串输入、五组规则及优先级重叠、代码/链接/HTML/引文保护与未闭合围栏、短修辞引号与同句证据边界、公文空转/加粗清单墙/网感口头禅和技术词排除、emoji 的 UTF-16 位置、CRLF、确定性、改写单文本与动态原文边界、长文合并与全篇分层采样、review/rewrite 双模式与 context/ignoreIds、英文规则与校验文案、RPC 错误分支、宿主注册桩、Skill frontmatter、显式触发词解析（含自然中文请求桥接与斜杠命令不剥离）、`agent/pre-step` 注入（含长文紧凑引用、原消息不变与 `embedLongBrief` 覆盖）、`/prose-checkup` 命令（含旧宿主 commands 兼容）、跨站 `Sec-Fetch-Site` 拒绝与 500 错误脱敏、“只交改写正文、不得要求依据缺口/删改附注”的提示词与文档契约回归、客户端填入状态、新旧两套评测器正反守卫、v0.4.0 14 组真实评测套件的提示词/评分/审校双交付与定稿保真/失败处理/密钥脱敏/输出不落盘默认行为，以及 `npm pack` 公开文件白名单。
 - `npm run check`：对入口、客户端、核心、评测脚本和打包校验脚本跑 `node --check`。
 - `npm run eval:dry`：v0.4.0 的 14 组真实评测套件离线自检。逐例检查 `buildBrief()` 的动态原文边界、力度/模式/场景说明/忽略项、人工合格样例、评分器负向守卫和线索回扫摘要；不联网、不需要 key，不代表真实模型质量。
 - `npm run eval:offline`：对 6 个合成中文用例检查改写单契约、评分器正反守卫和人工合格样例，不联网、不需要 key；它验证的是工程约束，**不是真实模型质量分数**。
