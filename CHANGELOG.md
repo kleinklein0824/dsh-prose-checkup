@@ -30,6 +30,7 @@
 
 - `npm test`：**132 / 132 通过**（9 个测试文件）；`npm run check` 通过；`npm run eval:dry` **18 / 18 通过**（提示词 18/18 · 样例输出 18/18 · 负向守卫 18/18，三档梯度观测符合预期）；`npm run eval:offline` **6 / 6 通过**（插件 0.7.0）；`node eval/blind-judge.mjs --dry` 通过（提示词组装与盲化 1127 字符；样例解析 2/2；非法响应拒绝 4/4；网络请求 0）；`npm run pack:check`：`0.7.0` 公开文件 **24 个**，无 private、test、eval、script 或 CI 文件，`eval/blind-judge.mjs` 不在包内。详见 `VALIDATION.md` 的 0.7.0 节。
 - 未调用任何真实模型 API；`eval/blind-judge.mjs --dry` 只做离线自检；真实盲评、真实模型质量仍取决于用户的显式凭据与后续验收。
+- **发布与本地部署**：`main` 提交 `118931e` 与 tag `v0.7.0` 已推送到 GitHub，Release 附件 `dsh-prose-checkup-0.7.0.tgz`（671,229 字节，SHA-256 `abe9c02b9d8b2f7d447c15b366d4fdcb98bb7936f7590f5fe1b719c8c54099c0`）；桌面 profile 的 `link:` 依赖经插件管理先禁后启（均 `applied`），`zh-de-ai-writing` 技能消失后恢复，条目为 active。详见 `VALIDATION.md` 的 0.7.0 节。
 
 ## [0.6.0] - 2026-12-18
 
