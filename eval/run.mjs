@@ -46,14 +46,14 @@ export function promptChecks(caseDef, brief) {
   const tag = end?.[1]
   add('buildBrief ok', brief?.ok === true)
   add('names the bundled Skill', /zh-de-ai-writing Skill/.test(prompt))
-  add('demands final body only', prompt.includes('1. 只输出改写后的正文，'))
+  add('demands final body only', prompt.includes('只输出改写后的正文'))
   add('forbids trailing audit notes', prompt.includes('不要加标题、前言、说明、免责声明、事实核查、依据缺口、置信度、改写说明'))
   add('keeps the exact input', Boolean(end) && end[2] === caseDef.input && prompt.endsWith(`<${tag}>\n${caseDef.input}\n</${tag}>`))
   add(
     'isolates the source with a boundary instruction',
     Boolean(tag) && prompt.includes(`仅处理 <${tag}> 与 </${tag}> 标签内的待改文本`) && !caseDef.input.toLowerCase().includes(tag),
   )
-  add('forbids invented facts', prompt.includes('不得补造原文没有的数据、案例、引语或因果'))
+  add('forbids invented facts', prompt.includes('不补造原文没有的数据、案例、例子、引语、细节、因果或立场'))
   return checks
 }
 

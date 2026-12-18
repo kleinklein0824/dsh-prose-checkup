@@ -15,6 +15,7 @@ import {
   loadEvalCases,
   loadSkill,
   main,
+  measureEditProfile,
   measureFindingQuality,
   promptChecks,
   requestRewrite,
@@ -22,14 +23,15 @@ import {
   runDry,
   runReal,
   scoreEvalCase,
+  summarizeEditGradient,
 } from '../eval/run-eval.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
 
-test('eval suite ships 16 synthetic fixtures with modes, levels, and required coverage', async () => {
+test('eval suite ships 18 synthetic fixtures with modes, levels, and required coverage', async () => {
   const cases = await loadEvalCases()
-  assert.equal(cases.length, 16)
-  assert.equal(new Set(cases.map((item) => item.id)).size, 16)
+  assert.equal(cases.length, 18)
+  assert.equal(new Set(cases.map((item) => item.id)).size, 18)
   const categories = new Set(cases.map((item) => item.category))
   for (const required of [
     'product-ai-buzz',
@@ -43,6 +45,8 @@ test('eval suite ships 16 synthetic fixtures with modes, levels, and required co
     'level-comparison',
     'review-checklist',
     'academic-style',
+    'workplace-boilerplate',
+    'pseudo-depth-commentary',
   ]) {
     assert.ok(categories.has(required), `missing category ${required}`)
   }
@@ -110,11 +114,34 @@ test('eval suite ships 16 synthetic fixtures with modes, levels, and required co
   assert.ok(outlineReview.checks.minItems >= 4)
   assert.ok(outlineReview.checks.mustMatch.some((item) => /大纲|骨架/.test(item.pattern) && /重组/.test(item.pattern)))
   assert.ok(outlineReview.checks.mustMatch.some((item) => /需作者拍板/.test(item.pattern)))
+
+  // Two cross-genre fixtures cover workplace-report boilerplate and
+  // self-media pseudo-depth commentary without changing any other mode count.
+  const workplace = cases.find((item) => item.id === 'workplace-plan-buzz')
+  const pseudo = cases.find((item) => item.id === 'pseudo-depth-commentary')
+  for (const fixture of [workplace, pseudo]) {
+    assert.equal(fixture.mode, 'rewrite')
+    assert.equal(fixture.level, 'standard')
+    assert.ok(fixture.checks.mustInclude.length >= 6)
+    assert.ok(fixture.checks.mustNotInclude.length >= 6)
+    assert.ok(fixture.checks.mustMatch.length >= 2)
+    assert.ok(fixture.checks.minRatio > 0 && fixture.checks.maxRatio > fixture.checks.minRatio)
+  }
+  for (const phrase of ['围绕用户增长这一主线', '聚焦数据看板这一核心痛点', '以结果为导向', '全链路体系', '形成产品与运营的合力', '持续夯实', '稳步推进', '为后续精细化运营提供有力支撑', '有效促进', '进行评估', '进行排查', '进行验证']) {
+    assert.ok(workplace.input.includes(phrase), `workplace fixture must contain ${phrase}`)
+  }
+  for (const phrase of ['围绕用户增长这一主线', '聚焦数据看板这一核心痛点', '以结果为导向', '全链路体系', '形成产品与运营的合力', '持续夯实', '稳步推进', '提供有力支撑', '有效促进', '进行评估', '进行排查', '进行验证']) {
+    assert.ok(workplace.checks.mustNotInclude.some((item) => item.includes(phrase)), `workplace fixture should reject ${phrase}`)
+  }
+  for (const phrase of ['这背后折射出的是', '究其根本', '很多人以为', '但实际上', '答案或许比', '说白了', '这套机制的本质是']) {
+    assert.ok(pseudo.input.includes(phrase), `pseudo fixture must contain ${phrase}`)
+    assert.ok(pseudo.checks.mustNotInclude.includes(phrase), `pseudo fixture should reject ${phrase}`)
+  }
 })
 
 test('loadEvalCases validates count, JSON, and regex fixtures with clear errors', async () => {
   await assert.rejects(() => loadEvalCases(CASES_PATH, { expectedCount: 11 }), /11 组/)
-  await assert.rejects(() => loadEvalCases(CASES_PATH, { expectedCount: 15 }), /16 组/)
+  await assert.rejects(() => loadEvalCases(CASES_PATH, { expectedCount: 17 }), /18 组/)
   const dir = await mkdtemp(path.join(os.tmpdir(), 'dsh-prose-eval-'))
   try {
     const brokenJson = path.join(dir, 'broken.json')
@@ -177,13 +204,13 @@ test('resolveEvalConfig reads only EVAL_* variables with safe defaults', () => {
   assert.throws(() => resolveEvalConfig({ EVAL_API_BASE: 'https://example.test/v1?x=1' }), /查询参数/)
 })
 
-test('runDry passes all 16 cases: prompts, samples, and negative guards', async () => {
+test('runDry passes all 18 cases: prompts, samples, and negative guards', async () => {
   const report = await runDry()
   assert.equal(report.kind, 'eval-dry')
-  assert.equal(report.summary.cases, 16)
-  assert.equal(report.summary.promptPassed, 16)
-  assert.equal(report.summary.samplesPassed, 16)
-  assert.equal(report.summary.guardsPassed, 16)
+  assert.equal(report.summary.cases, 18)
+  assert.equal(report.summary.promptPassed, 18)
+  assert.equal(report.summary.samplesPassed, 18)
+  assert.equal(report.summary.guardsPassed, 18)
   assert.deepEqual(report.summary.failed, [])
   assert.equal(report.summary.ok, true)
   assert.ok(report.skillChars > 500)
@@ -193,7 +220,47 @@ test('runDry passes all 16 cases: prompts, samples, and negative guards', async 
     assert.ok(result.sample.checks.every((check) => check.ok), `sample checks: ${result.id}`)
     assert.ok(result.guards.length >= 2, `guards: ${result.id}`)
     assert.ok(result.guards.every((guard) => guard.ok), `guards: ${result.id}`)
+    assert.ok(result.editProfile && typeof result.editProfile.editRatio === 'number', `editProfile: ${result.id}`)
+    if (result.mode === 'review') {
+      assert.ok(result.quality && result.quality.before > 0, `review final quality: ${result.id}`)
+    }
   }
+})
+
+test('edit profile observes magnitude deterministically and the three-level gradient stays observational', async () => {
+  const same = measureEditProfile('今天 天气 很好，我们 去 公园 散步。', '今天天气很好，我们去公园散步。')
+  assert.equal(same.editDistance, 0)
+  assert.equal(same.editRatio, 0)
+  assert.equal(same.ngramRetention, 1)
+  assert.equal(same.ngramSize, 6)
+  const changed = measureEditProfile('这是一段需要保留核心概念与边界条件的说明文字。', '这段文字保留了核心概念与边界条件。')
+  assert.ok(changed.editDistance > 0)
+  assert.ok(changed.editRatio > 0 && changed.editRatio < 1)
+  assert.ok(changed.ngramRetention > 0 && changed.ngramRetention < 1)
+  const unrelated = measureEditProfile('甲乙丙丁戊己庚辛', '子丑寅卯辰巳午未')
+  assert.equal(unrelated.ngramRetention, 0)
+  assert.ok(unrelated.editRatio > 0)
+
+  const report = await runDry()
+  const gradient = report.summary.editGradient
+  assert.equal(gradient.ok, true)
+  assert.equal(gradient.editRatioNonDecreasing, true)
+  assert.equal(gradient.retentionNonIncreasing, true)
+  assert.deepEqual(gradient.levels.map((item) => item.id), ['level-light', 'level-standard', 'level-deep'])
+  assert.deepEqual(gradient.levels.map((item) => item.level), ['light', 'standard', 'deep'])
+  assert.ok(gradient.levels[0].editRatio < gradient.levels[1].editRatio)
+  assert.ok(gradient.levels[1].editRatio < gradient.levels[2].editRatio)
+  assert.ok(gradient.levels[0].ngramRetention > gradient.levels[1].ngramRetention)
+  assert.ok(gradient.levels[1].ngramRetention > gradient.levels[2].ngramRetention)
+  assert.deepEqual(gradient.excluded, ['natural-feedback'])
+  const natural = report.results.find((item) => item.id === 'natural-feedback')
+  assert.equal(natural.editProfile.editRatio, 0)
+  assert.equal(natural.editProfile.ngramRetention, 1)
+  // natural-feedback and other non-gradient cases are not members of the trio
+  assert.ok(gradient.levels.every((item) => item.id !== 'natural-feedback'))
+  const missing = summarizeEditGradient([{ id: 'level-light', editProfile: same }])
+  assert.equal(missing.ok, false)
+  assert.equal(missing.levels.length, 1)
 })
 
 test('prompts isolate the source block and keep rewrite/review contracts separate', async () => {
@@ -215,7 +282,7 @@ test('prompts isolate the source block and keep rewrite/review contracts separat
   const reviewMessages = buildCaseMessages(review, skill)
   const reviewPrompt = reviewMessages.messages[1].content
   assert.equal(reviewMessages.brief.mode, 'review')
-  assert.match(reviewPrompt, /先输出逐条审校单，末尾必须另附最终成稿/)
+  assert.match(reviewPrompt, /按本次审校重点给出逐条审校单，末尾必须另附最终成稿/)
   assert.match(reviewPrompt, /原句 → 问题 → 建议改法或需补充的依据/)
   assert.match(reviewPrompt, /## 去 AI 味改写全文（可直接复制）/)
   assert.match(reviewPrompt, /围栏代码块/)
@@ -232,7 +299,7 @@ test('prompts isolate the source block and keep rewrite/review contracts separat
   const academic = cases.find((item) => item.id === 'academic-course-intro')
   const academicPrompt = buildCaseMessages(academic, skill).brief.prompt
   assert.ok(academicPrompt.includes(academic.context))
-  assert.match(academicPrompt, /先读懂附加场景、受众和本轮编辑要求，再决定正式或口语、详略与用词/)
+  assert.match(academicPrompt, /附加场景、受众与本轮编辑要求决定正式或口语、详略与用词/)
 })
 
 test('rewrite scoring enforces hard red lines, mustMatch, length band, and clue-signal quality', async () => {
@@ -319,7 +386,11 @@ test('review scoring requires itemized findings plus a faithful copy-ready final
   const good = scoreEvalCase(review, review.sampleOutput)
   assert.equal(good.ok, true)
   assert.equal(good.mode, 'review')
-  assert.equal(good.quality, null)
+  assert.ok(good.quality && good.quality.before > 0)
+  assert.ok(good.quality.after >= 0)
+  assert.ok(good.editProfile && good.editProfile.editRatio >= 0 && good.editProfile.editRatio <= 1)
+  const rewriteEval = evaluateResponse(cases.find((item) => item.id === 'level-standard'), cases.find((item) => item.id === 'level-standard').sampleOutput)
+  assert.ok(rewriteEval.quality && rewriteEval.editProfile.editRatio > 0)
   assert.ok(good.checks.some((check) => check.name === 'review-complete-items' && check.ok))
   assert.ok(good.checks.some((check) => check.name === 'review-final-heading' && check.ok))
   assert.ok(good.checks.some((check) => check.name === 'review-final-fenced-block' && check.ok))
@@ -471,21 +542,25 @@ test('runReal sends SKILL.md + brief per case once, scores responses, and never 
     config: { apiKey: 'sk-run-real-secret', baseUrl: 'https://stub.example/v1', model: 'stub-model' },
     fetchImpl,
   })
-  assert.equal(callCount, 16)
+  assert.equal(callCount, 18)
   assert.equal(report.kind, 'eval-real')
   assert.equal(report.model, 'stub-model')
-  assert.equal(report.cases.length, 16)
-  assert.equal(report.results.length, 16)
+  assert.equal(report.cases.length, 18)
+  assert.equal(report.results.length, 18)
   assert.deepEqual(
     { cases: report.summary.cases, passed: report.summary.passed, failed: report.summary.failed, errors: report.summary.errors, passRate: report.summary.passRate },
-    { cases: 16, passed: 16, failed: 0, errors: 0, passRate: 100 },
+    { cases: 18, passed: 18, failed: 0, errors: 0, passRate: 100 },
   )
-  assert.equal(report.summary.quality.cases, 13)
+  assert.equal(report.summary.quality.cases, 18)
   assert.ok(report.summary.quality.before > report.summary.quality.after)
+  assert.equal(report.summary.editGradient.ok, true)
+  assert.equal(report.summary.editGradient.levels.length, 3)
   for (const result of report.results) {
     assert.equal(result.ok, true, result.id)
     assert.equal(result.error, null)
     assert.ok(result.evaluation.checks.every((check) => check.ok), result.id)
+    assert.ok(result.evaluation.editProfile && typeof result.evaluation.editProfile.editRatio === 'number')
+    assert.ok(result.evaluation.quality && typeof result.evaluation.quality.before === 'number')
   }
   const first = cases[0]
   const expectedMessages = buildCaseMessages(first, skill).messages
@@ -499,8 +574,10 @@ test('runReal sends SKILL.md + brief per case once, scores responses, and never 
   assert.ok(!JSON.stringify(report).includes('Authorization'))
 
   const formatted = formatReport(report)
-  assert.match(formatted, /真实模型评测 · 16\/16 通过/)
+  assert.match(formatted, /真实模型评测 · 18\/18 通过/)
   assert.match(formatted, /线索回扫/)
+  assert.match(formatted, /三档梯度观测/)
+  assert.match(formatted, /梯度符合预期/)
   assert.ok(!formatted.includes('sk-run-real-secret'))
   assert.ok(!formatted.includes(first.sampleOutput))
 })
@@ -548,7 +625,8 @@ test('CLI dry-run, help, missing-key, and unknown-flag exit codes are usable and
   const dryCode = await main(['--dry-run'], {}, { out: (line) => out.push(line), err: (line) => err.push(line) })
   assert.equal(dryCode, 0)
   assert.match(out.join('\n'), /离线自检/)
-  assert.match(out.join('\n'), /16\/16 通过/)
+  assert.match(out.join('\n'), /18\/18 通过/)
+  assert.match(out.join('\n'), /三档梯度观测/)
   assert.doesNotMatch(out.join('\n'), /EVAL_API_KEY/)
   assert.equal(err.length, 0)
 
@@ -574,9 +652,9 @@ test('CLI dry-run, help, missing-key, and unknown-flag exit codes are usable and
   assert.match(badErr.join('\n'), /未知参数/)
 })
 
-test('package metadata exposes eval scripts, keeps version 0.5.0, and never publishes eval/', async () => {
+test('package metadata exposes eval scripts, keeps version 0.7.0, and never publishes eval/', async () => {
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
-  assert.equal(pkg.version, '0.5.0')
+  assert.equal(pkg.version, '0.7.0')
   assert.equal(pkg.scripts.eval, 'node eval/run-eval.mjs')
   assert.equal(pkg.scripts['eval:dry'], 'node eval/run-eval.mjs --dry-run')
   assert.equal(pkg.scripts['eval:offline'], 'node eval/run.mjs --offline')

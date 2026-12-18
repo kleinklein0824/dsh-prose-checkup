@@ -4,6 +4,57 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-18
+
+第三阶段：前端加入场景预设芯片与篇章结构线索摘要条，评测套件补齐 review 定稿回扫、确定性改动观测、三档梯度报告与两类跨体裁合成用例，并新增仅开发者手动运行的本地三维盲评工具。仍零第三方新依赖、无外部请求、无本地持久化，也不在 `npm test`/CI 中发起真实模型请求。
+
+### 新增
+
+- **场景预设芯片（Context Presets）**：Checkup 视图与 Brief 视图的 `context` 输入框旁新增一行可点击预设：`学术/论文`、`课程大纲`、`技术文档`、`产品说明`、`观点/长评`，审校模式另有 `只要意见`（追加“只要审校意见，不要成稿。”触发唯一例外分支）。中英文文案同步写入 `client.js` 内嵌字典与 `locale/zh.json`、`locale/en.json`。空输入框直接填入；已有内容用 `；` 追加；点击已激活预设不重复拼接并给出提示；超出 500 字符上限时提示而不截断；均正确触发 `briefDirty` 状态提示，支持键盘聚焦与 `aria-pressed`，窄屏自动换行。
+- **篇章结构线索摘要条**：当 `analyze` 返回非空 `structureSignals` 时，在结果面板的线索列表上方显示克制摘要条（沿用 `--dsw-*` 变量），中英文均标注“仅结构线索，非评分”；无信号时不渲染，避免词表命中少时误以为“没问题”。两条结果分支（摘要/完整）均接入。
+- **评测防退化：review 定稿回扫**：`eval/run-eval.mjs` 的 `evaluateResponse()` 对 review 解析出的最终围栏定稿同样计算 `measureFindingQuality(caseDef.input, finalText, caseDef.level)`，返回 `quality`；没有合法定稿时为 `null`。汇总统计、格式化和报告均呈现审校定稿的线索降幅。
+- **确定性改动观测指标**：新增纯本地 `measureEditProfile(input, output)`，输出去空白字符级 Levenshtein 编辑距离/比例与 6-gram 留存率（`inputLength`、`outputLength`、`editDistance`、`editRatio`、`ngramSize`、`ngramRetention`）。`runDry`/`runReal` 逐例返回 `editProfile`，表格新增“改动观测”列。
+- **同源三档梯度观测**：`summarizeEditGradient(rows)` 对 `level-light` / `level-standard` / `level-deep` 汇总 `editRatio`（轻 ≤ 标 ≤ 深）与 `ngramRetention`（轻 ≥ 标 ≥ 深）的观测梯度，`natural-feedback` 不计入；报告只呈现幅度观测，不把“改得越多”当质量，也不对原本自然的用例施加错误的高改动要求。
+- **新增 2 组跨体裁合成用例**：`workplace-plan-buzz`（职场方案汇报套语，标准改写）与 `pseudo-depth-commentary`（自媒体伪深度评论腔，标准改写），套件由 16 组增至 **18 组**；`EVAL_CASE_COUNT`、离线自检、评分与测试同步。
+- **开发者三维盲评工具**：新增 `eval/blind-judge.mjs`（`npm run eval:judge`，手动运行，不加入 `npm test`/CI，也不进入 npm 发布包）。读取 `eval` 结果文件，隐去用例 id/标题/检查项/参考样例后，对每个可解析候选（rewrite 正文或 review 围栏定稿）以原文、可选场景要求与匿名候选调用 OpenAI-compatible 接口（`EVAL_API_KEY` 必需；`EVAL_JUDGE_MODEL` 可选，缺省复用 `EVAL_MODEL`；`EVAL_API_BASE` 复用评测配置），四项盲化字段一致。严格三维各 1–10 整数分并给具体问题：**骨架与节奏去模板度**、**句法自然度与语体贴合度**、**保真与零编造度**；支持 `--dry` 离线校验提示词组装、匿名化与 JSON 解析器（不读 key、不发请求），错误日志脱敏 `EVAL_API_KEY`、Bearer/`sk-` token，默认不落盘（仅 `--out` 写文件）。该工具是开发者离线调优辅助，不是面向用户的“AI 分数”。
+- **测试**：新增 `test/blind-judge.test.js`（7 项）；`test/client.test.js` 扩至 21 项（覆盖六芯片双语存在性/审校专有项、填/追加/去重/上限/激活态，摘要条归一化与渲染接线）；`test/eval-suite.test.js` 扩至 14 项（18 组、编辑观测确定性、三档梯度观测、review 定稿回扫、盲评脚本不在打包白名单与 CI）；全套 `npm test` 共 **132 项**。
+
+### 变更
+
+- 版本、health RPC 与 `VERSION` 同步为 `0.7.0`；`package.json` 新增 `eval:judge` 脚本，`check` 纳入 `eval/blind-judge.mjs`；`files` 白名单**未新增**任何 `eval/` 文件，`npm run pack:check` 仍只包含 24 个公开文件。
+- `eval/run-eval.mjs`：`EVAL_CASE_COUNT` 更新为 18；`evaluateResponse()`、`runDry`、`runReal` 与报告格式新增 `quality`、`editProfile` 与 `editGradient` 字段；命令行帮助更新用例数。
+- `docs/architecture.md` 与 `README.md` 补充预设芯片、结构摘要条、盲评工具定位（开发者离线调优辅助，非用户侧 AI 分数）、`eval/` 职责与测试说明；`VALIDATION.md` 新增 0.7.0 验收记录。
+- `client.js` 清理并新增少量内嵌中英文文案、面板 CSS 与纯函数（`contextPresetChips`、`contextPresetState`、`structureSignalItems` 等）；保持零第三方新依赖、无外部请求、无持久化，不破坏 `aria-*`、`Esc` 焦点归还与窄屏布局。
+
+### 验证
+
+- `npm test`：**132 / 132 通过**（9 个测试文件）；`npm run check` 通过；`npm run eval:dry` **18 / 18 通过**（提示词 18/18 · 样例输出 18/18 · 负向守卫 18/18，三档梯度观测符合预期）；`npm run eval:offline` **6 / 6 通过**（插件 0.7.0）；`node eval/blind-judge.mjs --dry` 通过（提示词组装与盲化 1127 字符；样例解析 2/2；非法响应拒绝 4/4；网络请求 0）；`npm run pack:check`：`0.7.0` 公开文件 **24 个**，无 private、test、eval、script 或 CI 文件，`eval/blind-judge.mjs` 不在包内。详见 `VALIDATION.md` 的 0.7.0 节。
+- 未调用任何真实模型 API；`eval/blind-judge.mjs --dry` 只做离线自检；真实盲评、真实模型质量仍取决于用户的显式凭据与后续验收。
+
+## [0.6.0] - 2026-12-18
+
+第二阶段：指令瘦身与正负权重重平衡，新增本地“篇章结构线索摘要”，补齐职场汇报、技术方案、自媒体评论与通用虚动词名词化线索，并把 LaTeX 数学公式与学术引文标记纳入保护区。插件仍不调用模型、不联网、不判作者、不给分。
+
+### 新增
+
+- **篇章结构线索摘要（`structureSignals`）**：`analyzeText()` 返回四条纯本地、确定性的结构线索（中英文同步，含 `{ id, title, message, count? }`）：`long-sentence-wall`（单段 >260 字且平均句长 >55 字，或单句 >95 字，跳过保护区）、`modifier-nest`（超长前置定语链或连续多层“的”字嵌套）、`dense-enumeration`（全文 ≥2 处 3 项及以上顿号并列清单）、`light-verb-density`（全文 ≥3 处虚动词/名词化结构）。`stats` 新增 `longestSentenceChars`、`averageSentenceChars`、`enumerationSites`、`lightVerbStructures`；`formatAnalysis()` 与 `buildBrief()` 均以“仅作结构线索，不是 AI 打分”展示（brief 最多 3 行，无信号不输出）。
+- **跨体裁中文 AI 腔规则**：`jargon` 新增 `workplace-boilerplate`（`围绕……主线`、`聚焦……痛点`、`以……为导向`、`构建……全链路`、`形成……合力`、`持续夯实`、`稳步推进`、`为后续……提供有力支撑`、`有效保障/缓解/促进/推动`）；`template` 新增 `pseudo-depth`（`这背后折射出的是`、`究其根本`、`很多人以为……但实际上`、`答案或许比……想象的`、`说白了……的本质是`）与动态线索 `dash-interjection`（单文 ≥3 处 `——` 插入语才提示）；扩展 `bureaucratic-nominalization`（`对……进行评估/排查/验证/重构/测试/调研/治理`、`作出/做出推断/决策/调整/部署/贡献`、`具有重要的价值/意义/作用`）。全部补全 `RULE_COPY_EN`，规则总数 24 条（24 个标题），英文文案保持 ASCII。
+- **LaTeX 与引文保护**：`collectProtectedSpans()` 新增 `math`（`$$...$$`、`\[...\]`、安全的行内 `$...$`，排除 `$100` 等金额写法与跨行未闭合的单个 `$`）与 `citation`（`[1]`、`[1, 3-5]`、`(Smith, 2020)`、`(Smith et al., 2020)` 等）；`stats.protected` 含 `math` 与 `citation` 计数，说明文档同步。
+- **指令结构重平衡（`SKILL.md` + `buildBrief()`）**：改写单改为“先给正向改写动作（按力度拆骨架/化名词化/调衔接）→ 保真红线 → 结构线索 → 原文”；审校单区分轻修与标准/深改（结构级条目优先、内容取舍标注“需作者拍板”、未授权不删编）；中英文同步。去除重复的负向禁令与旧句式，保持原文标签隔离、审校“只要意见不要成稿”唯一例外、纯正文无旁白边界。两轮精简后 `SKILL.md` 由扩展稿 10087 字符降至 9149 字符（−9.3%，并低于 v0.5.0 的 9524 字符）；中文学术大纲/短平样例 12 组 `buildBrief()` 总长 22270 → 19516 字符（−12.4%），中英文 24 组总长 77472 → 76032（−1.9%）。
+
+### 变更
+
+- 版本、health RPC 与 `VERSION` 同步为 `0.6.0`；README、架构说明、贡献指南与验证记录同步。
+- `eval/run-eval.mjs`、`eval/run.mjs`、`test/eval-suite.test.js` 与 `test/prose-contract.test.js` 的契约断言同步为新提示词；`test/core.test.js` 新增结构线索、跨体裁规则、LaTeX/引文保护与金额排除测试。
+- 原有 5 个线索分组、`rewrite` 纯正文与 `review` 双交付契约保持不变。
+
+### 验证
+
+- `npm test`：**119 / 119 通过**（`test/core.test.js` 43 项、`test/prose-contract.test.js` 7 项，其余 69 项）；`npm run check`、`npm run eval:dry`（**16 / 16**）、`npm run eval:offline`（**6 / 6**）与 `npm run pack:check`（**24 个公开文件**）通过。
+- 结构线索正反例：长句壁垒（单句 >95 字或单段 >260 字且平均句长 >55 字）、长前置定语嵌套、多处 ≥3 项顿号并列清单、高频虚动词/名词化四类信号均有合成正例；短句、普通短并列、单次 `在……层面`、受保护区内容不误报，四信号夹具实测 `longestSentenceChars=128`、`averageSentenceChars=49.8`、`enumerationSites=3`、`lightVerbStructures=3`。
+- LaTeX/引文保护：`$$...$$`、`\[...\]`、行内 `$...$`、`[1]`、`[1, 3-5]`、`(Smith, 2020)`、`(Smith et al., 2020)` 均跳过扫描；`$100` 金额与跨行未闭合的单个 `$` 不误吞正文。
+- 0.6.0 未重新发起真实模型评测；离线评测只验证提示词契约、合成样例与评分器守卫，真实模型对精简后指令的遵循度仍需在有凭据并获授权时另行验收。
+
 ## [0.5.0] - 2026-12-18
 
 针对中文学术、课程大纲与正式论述文本：本地扫描补齐结构线索，深改与审校不再停留在“删垫句、拆长句”的表层，而是按自然论述重组大纲骨架，同时保住全部术语、条件、否定与理论边界。插件仍不调用模型、不联网、不判作者、不给分。

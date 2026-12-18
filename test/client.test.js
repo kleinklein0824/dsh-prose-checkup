@@ -13,7 +13,7 @@ function loadClient({ navigatorLanguage = 'zh-CN' } = {}) {
   assert.ok(source.includes(marker), 'client.js should expose its module definition for this sandbox')
   const instrumented = source.replace(
     marker,
-    "    return {\n      __test: { NESTED, makeT, slotLabel, fill, activeLanguage, planFillAction, planDraftLoad, briefRequestArgs, previewSegments, focusWrapIndex, getTabbableElements },\n      inject: ['slots'],",
+    "    return {\n      __test: { NESTED, makeT, slotLabel, fill, activeLanguage, planFillAction, planDraftLoad, briefRequestArgs, previewSegments, focusWrapIndex, getTabbableElements, listContextPresets, contextPresetState, contextPresetChips, structureSignalItems, structureSummaryView },\n      inject: ['slots'],",
   )
   let definition
   const fakeReact = {
@@ -295,5 +295,138 @@ test('both locale bundles carry every newly exposed mode, context and editor key
       assert.notEqual(value, key)
       assert.ok(value.length > 0)
     }
+  }
+})
+
+test('context presets ship six localized chips; the review-only chip stays out of rewrite', () => {
+  for (const language of ['zh', 'en']) {
+    const t = client.makeT({ locale: { getLocale: () => ({ active: language === 'en' ? 'en-US' : 'zh-CN' }) } })
+    const rewrite = plain(client.listContextPresets(t, 'rewrite'))
+    const review = plain(client.listContextPresets(t, 'review'))
+    assert.deepEqual(
+      rewrite.map((item) => item.id),
+      ['academic', 'syllabus', 'technical', 'product', 'opinion'],
+    )
+    assert.deepEqual(
+      review.map((item) => item.id),
+      ['academic', 'syllabus', 'technical', 'product', 'opinion', 'opinionOnly'],
+    )
+    for (const item of review) {
+      assert.ok(item.label.length > 0)
+      assert.ok(item.text.length > 0)
+      assert.notEqual(item.label, `context.presets.${item.id}.label`)
+      assert.notEqual(item.text, `context.presets.${item.id}.text`)
+    }
+  }
+  const t = client.makeT({})
+  const items = plain(client.listContextPresets(t, 'review'))
+  const byId = Object.fromEntries(items.map((item) => [item.id, item]))
+  assert.equal(byId.academic.label, '学术/论文')
+  assert.equal(byId.opinionOnly.label, '只要意见')
+  assert.equal(byId.opinionOnly.text, '只要审校意见，不要成稿。')
+  assert.match(byId.academic.text, /克制/)
+  assert.match(byId.academic.text, /大纲模板|名词化/)
+  assert.match(byId.academic.text, /不口语|不编造/)
+  assert.match(byId.syllabus.text, /层面/)
+  assert.match(byId.syllabus.text, /保留全部概念/)
+  assert.match(byId.technical.text, /代码/)
+  assert.match(byId.technical.text, /失败/)
+  assert.match(byId.product.text, /卖点/)
+  assert.match(byId.product.text, /不补造数据/)
+  assert.match(byId.opinion.text, /立场/)
+  assert.match(byId.opinion.text, /网感/)
+})
+
+test('contextPresetState fills, appends, skips duplicates and respects the 500 character cap', () => {
+  const preset = '保持克制、精确。'
+  assert.deepEqual(plain(client.contextPresetState('', preset)), { action: 'fill', value: preset })
+  assert.deepEqual(plain(client.contextPresetState('   ', preset)), { action: 'fill', value: preset })
+  assert.deepEqual(plain(client.contextPresetState('面向内部评审', preset)), {
+    action: 'append',
+    value: `面向内部评审；${preset}`,
+  })
+  assert.deepEqual(plain(client.contextPresetState('面向内部评审。', preset)), {
+    action: 'append',
+    value: `面向内部评审。${preset}`,
+  })
+  assert.deepEqual(plain(client.contextPresetState('For engineers', preset, 'en')), {
+    action: 'append',
+    value: `For engineers; ${preset}`,
+  })
+  assert.deepEqual(plain(client.contextPresetState(`前面；${preset}`, preset)), {
+    action: 'present',
+    value: `前面；${preset}`,
+  })
+  const nearlyFull = '字'.repeat(495)
+  assert.deepEqual(plain(client.contextPresetState(nearlyFull, preset)), {
+    action: 'overflow',
+    value: nearlyFull,
+  })
+  assert.deepEqual(plain(client.contextPresetState('', 'x'.repeat(501))), {
+    action: 'overflow',
+    value: '',
+  })
+  assert.deepEqual(plain(client.contextPresetState('保留', '')), { action: 'noop', value: '保留' })
+  assert.deepEqual(plain(client.contextPresetState(null, preset)), { action: 'fill', value: preset })
+})
+
+test('context preset chips report active state from the current context text', () => {
+  const t = client.makeT({})
+  const first = client.listContextPresets(t, 'review')[0]
+  const active = plain(client.contextPresetChips(t, 'review', `已有要求；${first.text}`)).find((item) => item.id === first.id)
+  assert.equal(active.active, true)
+  const inactive = plain(client.contextPresetChips(t, 'rewrite', '')).find((item) => item.id === first.id)
+  assert.equal(inactive.active, false)
+  assert.equal(client.contextPresetChips(t, 'rewrite', '').length, 5)
+  assert.equal(client.contextPresetChips(t, 'review', '').length, 6)
+})
+
+test('structure clues normalize into a summary view-model and never render for empty findings', () => {
+  const t = client.makeT({})
+  const analysis = {
+    total: 3,
+    structureSignals: [
+      { id: 'long-sentence-wall', title: '超长句壁垒', message: '最长句 120 字', count: 2 },
+      { id: 'dense-enumeration', title: '并列清单密集', message: '顿号并列 3 处' },
+      { id: 'no-title', message: '只有 id' },
+      { id: '', title: '', message: '空标题应跳过' },
+      null,
+      'bad',
+    ],
+  }
+  const items = plain(client.structureSignalItems(analysis))
+  assert.deepEqual(items.map((item) => item.id), ['long-sentence-wall', 'dense-enumeration', 'no-title'])
+  assert.equal(items[0].count, 2)
+  assert.equal(items[1].count, null)
+  assert.equal(items[2].title, 'no-title')
+
+  const view = plain(client.structureSummaryView(t, analysis))
+  assert.equal(view.heading, '篇章结构线索')
+  assert.equal(view.note, '仅结构线索，非评分')
+  assert.match(view.note, /非评分|不是.*分/)
+  assert.match(view.ariaLabel, /仅结构线索|非评分/)
+  assert.equal(view.items[0].countText, '出现 2 处')
+  assert.equal(view.items[1].countText, '')
+  assert.equal(client.structureSummaryView(t, { total: 0, structureSignals: [] }), null)
+  assert.equal(client.structureSummaryView(t, null), null)
+  assert.equal(client.structureSummaryView(t, { structureSignals: [null, { id: '' }] }), null)
+  assert.equal(client.structureSignalItems(undefined).length, 0)
+
+  const english = client.makeT({ locale: { getLocale: () => ({ active: 'en-US' }) } })
+  const enView = plain(client.structureSummaryView(english, analysis))
+  assert.match(enView.note, /not a score/i)
+  assert.match(enView.items[0].countText, /2/)
+})
+
+test('client wiring places context chips in both views and the structure strip in both result branches', () => {
+  assert.equal((source.match(/renderContextPresets\(\),/g) || []).length, 2)
+  assert.equal((source.match(/renderStructureSummary\(\),/g) || []).length, 2)
+  assert.match(source, /'\.dsh-pc-preset\{[^}]*overflow-wrap:anywhere/)
+  assert.match(source, /'\.dsh-pc-presets\{[^}]*flex-wrap:wrap/)
+  assert.match(source, /\.dsh-pc-preset:focus-visible/)
+  assert.match(source, /data-testid': 'structure-signals'/)
+  assert.match(source, /data-testid': 'context-presets'/)
+  for (const key of ['context.presetsLabel', 'context.presetsAria', 'context.presetNotes.fill', 'structure.heading', 'structure.note', 'structure.summaryAria']) {
+    assert.ok(source.includes(`'${key}'`), `client wiring should use ${key}`)
   }
 })

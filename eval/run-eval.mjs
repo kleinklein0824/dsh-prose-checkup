@@ -33,7 +33,10 @@ export const SKILL_PATH = path.join(ROOT, 'SKILL.md')
 export const DEFAULT_TIMEOUT_MS = 120000
 export const DEFAULT_MAX_TOKENS = 4096
 export const FINAL_SECTION_HEADING = REVIEW_FINAL_HEADINGS.zh
-export const EVAL_CASE_COUNT = 16
+export const EVAL_CASE_COUNT = 18
+export const EDIT_NGRAM_SIZE = 6
+export const GRADIENT_LEVELS = ['light', 'standard', 'deep']
+export const GRADIENT_CASE_IDS = ['level-light', 'level-standard', 'level-deep']
 
 const LEVELS = new Set(['light', 'standard', 'deep'])
 const MODES = new Set(['rewrite', 'review'])
@@ -296,11 +299,17 @@ export function promptChecks(caseDef, brief = briefForCase(caseDef)) {
     add('review-no-rewrite-instruction', !prompt.includes(REWRITE_CONTRACT), '不应要求纯正文改写')
     add('review-honors-context', context ? prompt.includes(`${CONTEXT_NOTE_ZH}\n${context}`) : !prompt.includes(CONTEXT_NOTE_ZH), context ? '本轮场景与编辑要求已带入' : '未附加场景说明')
   } else {
-    add('rewrite-contract', prompt.includes(REWRITE_CONTRACT) && prompt.includes(REWRITE_NO_META) && prompt.includes('不得补造原文没有的数据、案例、引语或因果'), '纯正文契约与禁止补造')
+    add('rewrite-contract', prompt.includes(REWRITE_CONTRACT) && prompt.includes(REWRITE_NO_META) && prompt.includes('不补造原文没有的数据、案例、例子、引语、细节、因果或立场'), '纯正文契约与禁止补造')
     add('rewrite-no-review-instruction', !prompt.includes(REVIEW_CONTRACT), '不应要求逐条审校单')
     add('rewrite-honors-context', context ? prompt.includes(`${CONTEXT_NOTE_ZH}\n${context}`) : !prompt.includes(CONTEXT_NOTE_ZH), context ? '本轮场景与编辑要求已带入' : '未附加场景说明')
   }
   add('clues-section-present', prompt.includes('【本地文风体检｜仅作线索】'), '包含本地体检线索段')
+  const hasStructure = Array.isArray(brief.structureSignals) && brief.structureSignals.length > 0
+  add(
+    'structure-clues-consistent',
+    hasStructure ? prompt.includes('篇章结构线索') && prompt.includes('仅作结构线索，不是 AI 打分') : !prompt.includes('篇章结构线索'),
+    hasStructure ? '存在结构线索，提示词已标注“仅作结构线索，不是 AI 打分”' : '无结构线索时不输出结构摘要',
+  )
   return summarizeChecks(checks)
 }
 
@@ -319,6 +328,114 @@ export function measureFindingQuality(input, output, level = 'standard') {
   const reduction = before - after
   const reductionPercent = before > 0 ? Number(((reduction / before) * 100).toFixed(1)) : null
   return { before, after, reduction, reductionPercent }
+}
+
+function compactCodePoints(value) {
+  return Array.from(String(value ?? '').replace(/\s+/gu, ''))
+}
+
+function levenshteinDistance(a, b) {
+  if (a.length === 0) return b.length
+  if (b.length === 0) return a.length
+  let previous = Array.from({ length: b.length + 1 }, (_, index) => index)
+  for (let i = 1; i <= a.length; i += 1) {
+    const current = [i]
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
+    }
+    previous = current
+  }
+  return previous[b.length]
+}
+
+function ngramCounts(points, size = EDIT_NGRAM_SIZE) {
+  const counts = new Map()
+  if (points.length < size) return { counts, total: 0 }
+  for (let index = 0; index + size <= points.length; index += 1) {
+    const gram = points.slice(index, index + size).join('\u0001')
+    counts.set(gram, (counts.get(gram) ?? 0) + 1)
+  }
+  return { counts, total: points.length - size + 1 }
+}
+
+/**
+ * Deterministic, purely local edit-magnitude observation between input and
+ * output (whitespace ignored): character-level Levenshtein distance and
+ * 6-gram retention of the input. It only describes how much text changed; it
+ * is not a style score, an AI probability or an author judgment.
+ */
+export function measureEditProfile(input, output) {
+  const source = compactCodePoints(input)
+  const target = compactCodePoints(output)
+  const editDistance = levenshteinDistance(source, target)
+  const longest = Math.max(source.length, target.length)
+  const editRatio = longest > 0 ? Number((editDistance / longest).toFixed(4)) : 0
+  let ngramRetention
+  if (source.length === 0) {
+    ngramRetention = target.length === 0 ? 1 : 0
+  } else if (target.length === 0) {
+    ngramRetention = 0
+  } else if (source.length < EDIT_NGRAM_SIZE) {
+    ngramRetention = source.join('') === target.join('') ? 1 : 0
+  } else {
+    const sourceGrams = ngramCounts(source)
+    const targetGrams = ngramCounts(target)
+    let matched = 0
+    for (const [gram, count] of targetGrams.counts) {
+      matched += Math.min(count, sourceGrams.counts.get(gram) ?? 0)
+    }
+    ngramRetention = Number((matched / (sourceGrams.total || 1)).toFixed(4))
+  }
+  return {
+    inputLength: source.length,
+    outputLength: target.length,
+    editDistance,
+    editRatio,
+    ngramSize: EDIT_NGRAM_SIZE,
+    ngramRetention,
+  }
+}
+
+/**
+ * Observation-only gradient summary over the same-source light/standard/deep
+ * fixtures. Other cases such as natural-feedback are never held to a high
+ * edit-magnitude threshold; they are intentionally outside this summary.
+ */
+export function summarizeEditGradient(rows) {
+  const entries = Array.isArray(rows) ? rows : []
+  const levels = GRADIENT_LEVELS.map((level, index) => {
+    const id = GRADIENT_CASE_IDS[index]
+    const row = entries.find((entry) => entry && entry.id === id)
+    const profile = row && (row.editProfile || (row.evaluation && row.evaluation.editProfile) || (row.sample && row.sample.editProfile))
+    if (!row || !profile) return null
+    const quality = row.quality || (row.evaluation && row.evaluation.quality) || (row.sample && row.sample.quality) || null
+    return {
+      id: row.id,
+      level,
+      editRatio: profile.editRatio,
+      ngramRetention: profile.ngramRetention,
+      editDistance: profile.editDistance,
+      quality: quality ? { before: quality.before, after: quality.after } : null,
+    }
+  }).filter(Boolean)
+  const complete = levels.length === GRADIENT_LEVELS.length
+  const editRatioNonDecreasing = complete &&
+    levels[0].editRatio <= levels[1].editRatio &&
+    levels[1].editRatio <= levels[2].editRatio &&
+    levels[0].editRatio < levels[2].editRatio
+  const retentionNonIncreasing = complete &&
+    levels[0].ngramRetention >= levels[1].ngramRetention &&
+    levels[1].ngramRetention >= levels[2].ngramRetention &&
+    levels[0].ngramRetention > levels[2].ngramRetention
+  return {
+    ok: complete && editRatioNonDecreasing && retentionNonIncreasing,
+    levels,
+    editRatioNonDecreasing,
+    retentionNonIncreasing,
+    excluded: ['natural-feedback'],
+    note: '仅观测同源三档（轻修→标准→深改）的改动程度：editRatio 应递增、6-gram 留存应递减；不改写原本自然或非梯度用例的通过条件。',
+  }
 }
 
 /**
@@ -496,15 +613,22 @@ export function evaluateResponse(caseDef, output) {
   const text = typeof output === 'string' ? output.trim() : ''
   let checks
   let ratio
+  let targetText = text
+  let quality
   if (mode === 'review') {
     const reviewed = scoreReview(caseDef, text)
     checks = reviewed.checks
     const inputLength = compactLength(caseDef?.input)
     ratio = inputLength > 0 ? compactLength(reviewed.finalText) / inputLength : 0
+    targetText = typeof reviewed.finalText === 'string' ? reviewed.finalText : ''
+    quality = targetText.trim().length > 0
+      ? measureFindingQuality(caseDef?.input ?? '', targetText, caseDef?.level ?? 'standard')
+      : null
   } else {
     const base = scoreResponse(caseDef, text)
     checks = [...base.checks]
     ratio = base.ratio
+    quality = measureFindingQuality(caseDef?.input ?? '', text, caseDef?.level ?? 'standard')
     const checksDef = caseDef && typeof caseDef.checks === 'object' && caseDef.checks ? caseDef.checks : {}
     for (const [index, entry] of (Array.isArray(checksDef.mustMatch) ? checksDef.mustMatch : []).entries()) {
       let matched = false
@@ -534,7 +658,8 @@ export function evaluateResponse(caseDef, output) {
     total: checks.length,
     ratio: Number(Number(ratio || 0).toFixed(4)),
     checks,
-    quality: mode === 'rewrite' ? measureFindingQuality(caseDef?.input ?? '', text, caseDef?.level ?? 'standard') : null,
+    quality,
+    editProfile: measureEditProfile(caseDef?.input ?? '', targetText),
   }
 }
 
@@ -687,6 +812,7 @@ export async function runDry(options = {}) {
       sample,
       guards,
       quality: sample.quality,
+      editProfile: sample.editProfile,
     })
   }
 
@@ -698,6 +824,7 @@ export async function runDry(options = {}) {
     guardsPassed: results.filter((result) => result.guards.every((guard) => guard.ok)).length,
     failed: results.filter((result) => !isOk(result)).map((result) => result.id),
     ok: results.every(isOk),
+    editGradient: summarizeEditGradient(results),
   }
   return { kind: 'eval-dry', cases: results.length, skillChars: skill.length, summary, results }
 }
@@ -783,9 +910,9 @@ function summarizeRealResults(results) {
   const passed = results.filter((result) => result.ok).length
   const errors = results.filter((result) => result.error).length
   const failed = results.filter((result) => !result.error && !result.ok).length
-  const rewrites = results.filter((result) => !result.error && result.evaluation && result.evaluation.quality)
-  const before = rewrites.reduce((sum, result) => sum + result.evaluation.quality.before, 0)
-  const after = rewrites.reduce((sum, result) => sum + result.evaluation.quality.after, 0)
+  const withQuality = results.filter((result) => !result.error && result.evaluation && result.evaluation.quality)
+  const before = withQuality.reduce((sum, result) => sum + result.evaluation.quality.before, 0)
+  const after = withQuality.reduce((sum, result) => sum + result.evaluation.quality.after, 0)
   const reductionPercent = before > 0 ? Number((((before - after) / before) * 100).toFixed(1)) : null
   return {
     cases,
@@ -793,7 +920,8 @@ function summarizeRealResults(results) {
     failed,
     errors,
     passRate: cases > 0 ? Number(((passed / cases) * 100).toFixed(1)) : 0,
-    quality: { cases: rewrites.length, before, after, reduction: before - after, reductionPercent },
+    quality: { cases: withQuality.length, before, after, reduction: before - after, reductionPercent },
+    editGradient: summarizeEditGradient(results),
   }
 }
 
@@ -903,6 +1031,31 @@ function formatQuality(quality) {
   return `${quality.before} → ${quality.after}${formatPercentChange(quality.reductionPercent)}`
 }
 
+function formatEditProfile(profile) {
+  if (!profile) return '—'
+  const changed = Math.round((Number(profile.editRatio) || 0) * 100)
+  const retained = Math.round((Number(profile.ngramRetention) || 0) * 100)
+  return `改动 ${changed}% · 留存 ${retained}%`
+}
+
+function formatEditGradientLines(gradient) {
+  if (!gradient) return []
+  const levels = Array.isArray(gradient.levels) ? gradient.levels : []
+  if (levels.length !== GRADIENT_LEVELS.length) {
+    return ['', '三档梯度观测：本轮未包含完整的 level-light / level-standard / level-deep；该观测不改变任何用例的通过条件。']
+  }
+  const parts = levels.map((item) => {
+    const changed = Math.round((Number(item.editRatio) || 0) * 100)
+    const retained = Math.round((Number(item.ngramRetention) || 0) * 100)
+    return `${item.level} 改动 ${changed}% / 6-gram 留存 ${retained}%`
+  }).join(' → ')
+  return [
+    '',
+    `三档梯度观测（level-light → level-standard → level-deep，仅观测不改写通过条件）：${parts} · 梯度${gradient.ok ? '符合预期' : '未达预期'}。`,
+    'natural-feedback 等原本自然的用例不参与改动幅度要求。',
+  ]
+}
+
 function formatDuration(ms) {
   if (!Number.isFinite(ms)) return '—'
   return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`
@@ -926,12 +1079,14 @@ function formatDryReport(report) {
     result.prompt.ok ? `通过 ${result.prompt.passed}/${result.prompt.total}` : `失败 ${result.prompt.passed}/${result.prompt.total}`,
     result.sample.ok ? `通过 ${result.sample.passed}/${result.sample.total}` : `失败 ${result.sample.passed}/${result.sample.total}`,
     result.guards.every((guard) => guard.ok) ? `通过 ${result.guards.filter((guard) => guard.ok).length}/${result.guards.length}` : `失败 ${result.guards.filter((guard) => guard.ok).length}/${result.guards.length}`,
+    result.sample.editProfile ? formatEditProfile(result.sample.editProfile) : '—',
   ])
   const lines = [
     `离线自检（不调用模型、不需要密钥） · ${summary.cases - summary.failed.length}/${summary.cases} 通过`,
     `提示词 ${summary.promptPassed}/${summary.cases} · 样例输出 ${summary.samplesPassed}/${summary.cases} · 负向守卫 ${summary.guardsPassed}/${summary.cases}`,
     '',
-    ...tableLines(['用例', '形态', '提示词检查', '样例评分', '负向守卫'], rows),
+    ...tableLines(['用例', '形态', '提示词检查', '样例评分', '负向守卫', '改动观测'], rows),
+    ...formatEditGradientLines(summary.editGradient),
   ]
   if (!summary.ok) {
     const sections = report.results.flatMap((result) => [
@@ -963,6 +1118,7 @@ export function formatReport(report) {
       result.error ? '错误' : result.ok ? '通过' : '失败',
       evaluation ? `${evaluation.passed}/${evaluation.total}` : '—',
       evaluation ? formatQuality(evaluation.quality) : '—',
+      evaluation && evaluation.editProfile ? formatEditProfile(evaluation.editProfile) : '—',
       formatDuration(result.durationMs),
     ]
   })
@@ -973,13 +1129,15 @@ export function formatReport(report) {
     `真实模型评测 · ${summary.passed}/${summary.cases} 通过${summary.errors > 0 ? ` · ${summary.errors} 个请求错误` : ''}`,
     `模型：${report.model} · 接口：${report.baseUrl} · 温度 0 · 每条用例最多 1 次请求、不重试`,
     '',
-    ...tableLines(['用例', '形态', '结果', '硬检查', '线索回扫', '耗时'], rows),
+    ...tableLines(['用例', '形态', '结果', '硬检查', '线索回扫', '改动观测', '耗时'], rows),
     '',
     quality.cases > 0
-      ? `线索回扫（仅 rewrite，${quality.cases} 例）：合计 ${quality.before} → ${quality.after}${formatPercentChange(quality.reductionPercent)}`
-      : '线索回扫（仅 rewrite）：本轮没有可统计的改写结果。',
+      ? `线索回扫（rewrite 正文与 review 定稿，${quality.cases} 例）：合计 ${quality.before} → ${quality.after}${formatPercentChange(quality.reductionPercent)}`
+      : '线索回扫（rewrite 正文与 review 定稿）：本轮没有可统计的改写结果。',
+    ...formatEditGradientLines(summary.editGradient),
     '判读说明：硬检查 = 改写正文的非空、无附注/旁白、mustInclude / mustNotInclude / mustMatch 与长度区间；审校用例检查逐条结构、原句/问题/建议或依据，以及末尾指定标题下的完整围栏定稿、定稿保真与禁止审校旁白。全部通过才算通过。',
     '线索回扫只统计 analyzeText() 在成稿中命中的本地线索数，衡量线索是否减少；它不是文风分、AI 概率或作者身份判定。',
+    '改动观测 = 去空白后的字符级编辑距离占比（editRatio）与 6-gram 留存率（ngramRetention），只描述改了多少，不是质量分。',
   ]
   if (failed.length > 0) {
     lines.push('', '失败检查：')
@@ -1003,7 +1161,7 @@ async function writeReport(outPath, report) {
 const HELP_TEXT = `dsh-prose-checkup 真实模型评测（eval/ 不随 npm 包发布）
 
 用法：
-  npm run eval:dry                 仅离线自检 16 组用例、提示词、样例评分与负向守卫
+  npm run eval:dry                 仅离线自检 18 组用例、提示词、样例评分与负向守卫
   npm run eval                     调真实模型逐例请求一次并评分
   node eval/run-eval.mjs [选项]
 

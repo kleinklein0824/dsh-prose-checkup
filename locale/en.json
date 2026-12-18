@@ -53,7 +53,41 @@
   "context": {
     "label": "Setting & editing request (optional)",
     "placeholder": "e.g. Rewrite for parents new to the topic; this round, change only the opening and add no data.",
-    "hint": "Sets tone, trade-offs and this round’s changes; fidelity rules still win."
+    "hint": "Sets tone, trade-offs and this round’s changes; fidelity rules still win.",
+    "presetsLabel": "Context presets",
+    "presetsAria": "Context presets: fill or append to the setting and editing request",
+    "presets": {
+      "academic": {
+        "label": "Academic paper",
+        "text": "Keep a restrained, precise academic tone; remove outline scaffolding, nominalizations and empty boilerplate while preserving concepts, argumentative boundaries and citation markers. Do not make it colloquial or invent examples."
+      },
+      "syllabus": {
+        "label": "Course syllabus",
+        "text": "Let the content progress naturally; drop “at the X level” slicing and evenly weighted list stacking. Keep every concept, sequence relation and scope boundary; do not make it colloquial."
+      },
+      "technical": {
+        "label": "Technical docs",
+        "text": "State actions, conditions and results directly; preserve code, parameters, negations and failure behavior. Avoid marketing tone and empty praise."
+      },
+      "product": {
+        "label": "Product description",
+        "text": "Remove empty praise and exaggerated selling points; keep concrete capabilities, conditions of use and limits. Do not invent data or promises."
+      },
+      "opinion": {
+        "label": "Opinion / long-form",
+        "text": "Preserve the author’s stance, the weight of each judgment and the pacing; do not flatten attitude, force slang or internet catchphrases, or cut informative sentences just to sound human."
+      },
+      "opinionOnly": {
+        "label": "Review notes only",
+        "text": "Give review notes only; no final rewrite."
+      }
+    },
+    "presetNotes": {
+      "fill": "Added to the setting and editing request.",
+      "append": "Appended to the setting and editing request.",
+      "present": "This preset is already in the request; nothing was added again.",
+      "overflow": "The setting and editing request is limited to 500 characters. Shorten it before adding a preset."
+    }
   },
   "action": {
     "check": "Check this text",
@@ -97,6 +131,12 @@
   "finding": {
     "line": "Line {line} · Col {col}",
     "markAria": "Line {line}, {group}: {matched}. Click to jump to its clue card below."
+  },
+  "structure": {
+    "heading": "Structural clues",
+    "note": "Structural clues only — not a score",
+    "count": "{n} occurrence(s)",
+    "summaryAria": "Structural clue summary: structural clues only, not a score"
   },
   "brief": {
     "heading": "Rewrite brief for DeepSeek",

@@ -39,7 +39,7 @@ window.__ModuleLoader__.load({
     // Kept in the client bundle because the Client half is served as one plain
     // JavaScript file (there is no JSON loader in front of it). The locale/*.json
     // copies are read by the Plugin Manager for the card title and description.
-    const NESTED = {
+    const NESTED =     {
       "zh": {
         "meta": {
           "title": "人话 · 中文写作体检",
@@ -95,7 +95,41 @@ window.__ModuleLoader__.load({
         "context": {
           "label": "场景说明与编辑要求（可选）",
           "placeholder": "例如：改成家长能看懂的科普；这轮只改开头，别加新数据。",
-          "hint": "用于确定语气、取舍与本轮改动；事实与保真规则仍优先。"
+          "hint": "用于确定语气、取舍与本轮改动；事实与保真规则仍优先。",
+          "presetsLabel": "场景预设",
+          "presetsAria": "场景预设：填入或追加到场景说明",
+          "presets": {
+            "academic": {
+              "label": "学术/论文",
+              "text": "保持克制、精确的学术语气；拆掉大纲模板、名词化和空泛套话，保留概念、论证边界与引文标注，不口语化、不编造例子。"
+            },
+            "syllabus": {
+              "label": "课程大纲",
+              "text": "按内容逻辑自然推进，去掉“在……层面”式切片和等权清单堆叠；保留全部概念、顺序关系与适用边界，不口语化。"
+            },
+            "technical": {
+              "label": "技术文档",
+              "text": "直接写清动作、条件与结果；保留代码、参数、否定和失败行为，不写营销腔或空泛评价。"
+            },
+            "product": {
+              "label": "产品说明",
+              "text": "删掉空评价与夸张卖点；保留具体能力、使用条件和限制边界，不补造数据或承诺。"
+            },
+            "opinion": {
+              "label": "观点/长评",
+              "text": "保留作者立场、判断的轻重和行文节奏；不磨平态度，不硬加网感或口头禅，不为像人话删掉有信息的句子。"
+            },
+            "opinionOnly": {
+              "label": "只要意见",
+              "text": "只要审校意见，不要成稿。"
+            }
+          },
+          "presetNotes": {
+            "fill": "已填入场景说明。",
+            "append": "已追加到场景说明。",
+            "present": "该预设已在场景说明中，未重复追加。",
+            "overflow": "场景说明最多 500 字，请先精简再添加预设。"
+          }
         },
         "action": {
           "check": "体检这段文字",
@@ -139,6 +173,12 @@ window.__ModuleLoader__.load({
         "finding": {
           "line": "第 {line} 行 · 第 {col} 列",
           "markAria": "第 {line} 行，{group}：{matched}。点击定位下方线索卡。"
+        },
+        "structure": {
+          "heading": "篇章结构线索",
+          "note": "仅结构线索，非评分",
+          "count": "出现 {n} 处",
+          "summaryAria": "篇章结构线索摘要：仅结构线索，非评分"
         },
         "brief": {
           "heading": "给 DeepSeek 的改写单",
@@ -227,7 +267,41 @@ window.__ModuleLoader__.load({
         "context": {
           "label": "Setting & editing request (optional)",
           "placeholder": "e.g. Rewrite for parents new to the topic; this round, change only the opening and add no data.",
-          "hint": "Sets tone, trade-offs and this round’s changes; fidelity rules still win."
+          "hint": "Sets tone, trade-offs and this round’s changes; fidelity rules still win.",
+          "presetsLabel": "Context presets",
+          "presetsAria": "Context presets: fill or append to the setting and editing request",
+          "presets": {
+            "academic": {
+              "label": "Academic paper",
+              "text": "Keep a restrained, precise academic tone; remove outline scaffolding, nominalizations and empty boilerplate while preserving concepts, argumentative boundaries and citation markers. Do not make it colloquial or invent examples."
+            },
+            "syllabus": {
+              "label": "Course syllabus",
+              "text": "Let the content progress naturally; drop “at the X level” slicing and evenly weighted list stacking. Keep every concept, sequence relation and scope boundary; do not make it colloquial."
+            },
+            "technical": {
+              "label": "Technical docs",
+              "text": "State actions, conditions and results directly; preserve code, parameters, negations and failure behavior. Avoid marketing tone and empty praise."
+            },
+            "product": {
+              "label": "Product description",
+              "text": "Remove empty praise and exaggerated selling points; keep concrete capabilities, conditions of use and limits. Do not invent data or promises."
+            },
+            "opinion": {
+              "label": "Opinion / long-form",
+              "text": "Preserve the author’s stance, the weight of each judgment and the pacing; do not flatten attitude, force slang or internet catchphrases, or cut informative sentences just to sound human."
+            },
+            "opinionOnly": {
+              "label": "Review notes only",
+              "text": "Give review notes only; no final rewrite."
+            }
+          },
+          "presetNotes": {
+            "fill": "Added to the setting and editing request.",
+            "append": "Appended to the setting and editing request.",
+            "present": "This preset is already in the request; nothing was added again.",
+            "overflow": "The setting and editing request is limited to 500 characters. Shorten it before adding a preset."
+          }
         },
         "action": {
           "check": "Check this text",
@@ -271,6 +345,12 @@ window.__ModuleLoader__.load({
         "finding": {
           "line": "Line {line} · Col {col}",
           "markAria": "Line {line}, {group}: {matched}. Click to jump to its clue card below."
+        },
+        "structure": {
+          "heading": "Structural clues",
+          "note": "Structural clues only — not a score",
+          "count": "{n} occurrence(s)",
+          "summaryAria": "Structural clue summary: structural clues only, not a score"
         },
         "brief": {
           "heading": "Rewrite brief for DeepSeek",
@@ -480,6 +560,82 @@ window.__ModuleLoader__.load({
       }
     }
 
+    const CONTEXT_PRESET_IDS = ['academic', 'syllabus', 'technical', 'product', 'opinion', 'opinionOnly']
+    const CONTEXT_MAX_LENGTH = 500
+
+    /** Ordered context presets for the active mode (the notes-only chip is review-only). */
+    function listContextPresets(t, mode) {
+      if (typeof t !== 'function') return []
+      const presets = []
+      for (const id of CONTEXT_PRESET_IDS) {
+        if (id === 'opinionOnly' && mode !== 'review') continue
+        const label = t(`context.presets.${id}.label`)
+        const text = t(`context.presets.${id}.text`)
+        if (typeof label !== 'string' || typeof text !== 'string' || !label || !text) continue
+        presets.push({ id, label, text })
+      }
+      return presets
+    }
+
+    /**
+     * Decide what clicking a preset chip does to the context field: fill when
+     * empty, skip when already present, append with a sensible separator
+     * otherwise. Never returns a value longer than the input's maxLength.
+     */
+    function contextPresetState(current, preset, lang = 'zh', maxLength = CONTEXT_MAX_LENGTH) {
+      const base = typeof current === 'string' ? current : ''
+      const addition = typeof preset === 'string' ? preset : ''
+      if (!addition) return { action: 'noop', value: base }
+      if (base.includes(addition)) return { action: 'present', value: base }
+      const limit = Number.isFinite(maxLength) && maxLength > 0 ? Math.trunc(maxLength) : CONTEXT_MAX_LENGTH
+      if (!base.trim()) {
+        if (addition.length > limit) return { action: 'overflow', value: base }
+        return { action: 'fill', value: addition }
+      }
+      const endsWithPunctuation = /[。！？；，、.!?;,:：\s]$/.test(base)
+      const separator = lang === 'en' ? (endsWithPunctuation ? ' ' : '; ') : endsWithPunctuation ? '' : '；'
+      const joined = `${base}${separator}${addition}`
+      if (joined.length > limit) return { action: 'overflow', value: base }
+      return { action: 'append', value: joined }
+    }
+
+    /** Normalize analyze().structureSignals for the summary strip (pure, testable). */
+    function structureSignalItems(analysis) {
+      const raw = analysis && Array.isArray(analysis.structureSignals) ? analysis.structureSignals : []
+      const items = []
+      for (const signal of raw) {
+        if (!signal || typeof signal !== 'object') continue
+        const id = typeof signal.id === 'string' && signal.id.trim() ? signal.id.trim() : ''
+        const title = typeof signal.title === 'string' && signal.title.trim() ? signal.title.trim() : id
+        if (!id && !title) continue
+        const message = typeof signal.message === 'string' ? signal.message.trim() : ''
+        const count = Number.isFinite(signal.count) && signal.count > 0 ? Math.trunc(signal.count) : null
+        items.push({ id: id || title, title: title || id, message, count })
+      }
+      return items
+    }
+
+    /** Chip view-model: localized label/text plus whether the preset is already active. */
+    function contextPresetChips(t, mode, context) {
+      const current = typeof context === 'string' ? context : ''
+      return listContextPresets(t, mode).map((item) => ({ ...item, active: current.includes(item.text) }))
+    }
+
+    /** Summary-strip view-model; null when there are no structural clues to show. */
+    function structureSummaryView(t, analysis) {
+      const items = structureSignalItems(analysis)
+      if (!items.length || typeof t !== 'function') return null
+      return {
+        heading: t('structure.heading'),
+        note: t('structure.note'),
+        ariaLabel: t('structure.summaryAria'),
+        items: items.map((item) => ({
+          ...item,
+          countText: item.count !== null ? t('structure.count', { n: item.count }) : '',
+        })),
+      }
+    }
+
     /**
      * Approximate the visual top of a character offset in a wrapping textarea
      * with an off-screen mirror. Returns null when layout measurement is not
@@ -662,7 +818,7 @@ window.__ModuleLoader__.load({
       '.dsh-pc-trigger:hover,.dsh-pc-trigger[aria-expanded="true"]{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
       '.dsh-pc-trigger:focus-visible,.dsh-pc-close:focus-visible,.dsh-pc-btn:focus-visible,.dsh-pc-chip:focus-visible,',
       '.dsh-pc-fselect:focus-visible,.dsh-pc-dismiss:focus-visible,.dsh-pc-mark:focus-visible,.dsh-pc-tab:focus-visible,.dsh-pc-preview:focus-visible,',
-      '.dsh-pc-seg button:focus-visible,.dsh-pc-ghost:focus-visible,.dsh-pc-back:focus-visible,.dsh-pc-errretry:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
+      '.dsh-pc-seg button:focus-visible,.dsh-pc-ghost:focus-visible,.dsh-pc-back:focus-visible,.dsh-pc-errretry:focus-visible,.dsh-pc-preset:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
 
       '.dsh-pc-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:clamp(18px,7vh,72px) 12px 24px;',
       'overflow:auto;background:rgba(7,12,10,.58);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}',
@@ -751,6 +907,17 @@ window.__ModuleLoader__.load({
       '.dsh-pc-context::placeholder{color:var(--dsw-alias-label-secondary);opacity:.78}',
       '.dsh-pc-context:focus{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1px var(--dsw-alias-brand-primary)}',
       '.dsh-pc-context:disabled{opacity:.62;cursor:default}',
+      '.dsh-pc-presets{display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px;margin-top:6px;min-width:0;max-width:100%}',
+      '.dsh-pc-presetlabel{flex:none;font-size:10.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-pc-presetchips{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0;max-width:100%}',
+      '.dsh-pc-preset{display:inline-flex;align-items:center;box-sizing:border-box;max-width:100%;min-width:0;border:1px solid var(--dsw-alias-border-l1);',
+      'border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);padding:1px 9px;font:inherit;font-size:10.8px;line-height:1.65;',
+      'white-space:normal;overflow-wrap:anywhere;text-align:left;cursor:pointer;transition:background-color .15s ease,color .15s ease,border-color .15s ease}',
+      '.dsh-pc-preset:hover:not(:disabled){color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2)}',
+      '.dsh-pc-preset[aria-pressed="true"]{border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600}',
+      '.dsh-pc-preset:disabled{opacity:.55;cursor:default}',
+      '.dsh-pc-presetnote{flex:1 1 100%;min-height:0;font-size:10.5px;line-height:1.45;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}',
+      '.dsh-pc-presetnote:empty{display:none}',
 
       '.dsh-pc-error{display:flex;align-items:flex-start;gap:10px;margin-top:13px;padding:8px 10px 8px 11px;border:1px solid var(--dsw-alias-border-l2);',
       'border-left:3px solid var(--dsw-alias-state-error-primary);border-radius:8px;background:var(--dsw-alias-bg-layer-2);',
@@ -811,6 +978,16 @@ window.__ModuleLoader__.load({
       '.dsh-pc-protected{padding-top:8px;border-top:1px dashed var(--dsw-alias-border-l2)}',
       '.dsh-pc-cleancard{margin-top:11px;padding:11px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}',
       '.dsh-pc-cleantitle{display:block;font-family:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC",serif;font-size:17px;line-height:1.4;font-weight:700}',
+      '.dsh-pc-structure{margin:11px 0 2px;padding:9px 11px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1);min-width:0}',
+      '.dsh-pc-structurehead{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-bottom:5px}',
+      '.dsh-pc-structuretitle{font-size:11.5px;font-weight:650;color:var(--dsw-alias-label-primary)}',
+      '.dsh-pc-structuretag{display:inline-flex;align-items:center;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;padding:0 7px;font-size:10px;line-height:1.6;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-pc-structurelist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}',
+      '.dsh-pc-structureitem{min-width:0;padding:0}',
+      '.dsh-pc-structuremeta{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px}',
+      '.dsh-pc-structurename{font-size:11.5px;font-weight:600;line-height:1.55;overflow-wrap:anywhere}',
+      '.dsh-pc-structurecount{font-size:10.5px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-pc-structuremsg{margin:1px 0 0;font-size:11px;line-height:1.6;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}',
       '.dsh-pc-stale{display:flex;align-items:flex-start;gap:8px;margin-top:13px;padding:9px 11px;border:1px dashed var(--dsw-alias-border-l1);',
       'border-radius:9px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.6}',
       '.dsh-pc-stalemark{width:6px;height:6px;border-radius:50%;flex:none;margin-top:6px;background:#C19A44}',
@@ -869,8 +1046,10 @@ window.__ModuleLoader__.load({
       '.dsh-pc-prompt{min-height:190px}',
       '.dsh-pc-brand{font-size:24px}',
       '.dsh-pc-editor{font-size:14px}',
+      '.dsh-pc-presets{gap:4px 5px}',
+      '.dsh-pc-preset{font-size:11px;padding:1px 8px}',
       '}',
-      '@media (prefers-reduced-motion:reduce){.dsh-pc-trigger,.dsh-pc-editor,.dsh-pc-seg button,.dsh-pc-btn{transition:none}}',
+      '@media (prefers-reduced-motion:reduce){.dsh-pc-trigger,.dsh-pc-editor,.dsh-pc-seg button,.dsh-pc-btn,.dsh-pc-preset{transition:none}}',
     ].join('')
 
     function insertStyles() {
@@ -905,6 +1084,7 @@ window.__ModuleLoader__.load({
       const [level, setLevel] = React.useState('standard')
       const [mode, setMode] = React.useState('rewrite')
       const [context, setContext] = React.useState('')
+      const [presetNote, setPresetNote] = React.useState('')
       const [analysis, setAnalysis] = React.useState(null)
       const [checkedText, setCheckedText] = React.useState('')
       const [brief, setBrief] = React.useState(null)
@@ -1432,6 +1612,90 @@ window.__ModuleLoader__.load({
         else runCheck()
       }
 
+      function applyContextPreset(presetText) {
+        if (locked) return
+        const next = contextPresetState(context, presetText, lang, CONTEXT_MAX_LENGTH)
+        if (next.action === 'fill' || next.action === 'append') {
+          setContext(next.value)
+          setPresetNote(next.action === 'fill' ? 'context.presetNotes.fill' : 'context.presetNotes.append')
+          setError('')
+        } else if (next.action === 'present') {
+          setPresetNote('context.presetNotes.present')
+        } else if (next.action === 'overflow') {
+          setPresetNote('context.presetNotes.overflow')
+        }
+      }
+
+      function renderContextPresets() {
+        const presets = contextPresetChips(t, mode, context)
+        if (!presets.length) return null
+        const note = presetNote ? t(presetNote) : ''
+        return h(
+          'div',
+          { className: 'dsh-pc-presets', 'data-testid': 'context-presets' },
+          h('span', { className: 'dsh-pc-presetlabel' }, t('context.presetsLabel')),
+          h(
+            'div',
+            { className: 'dsh-pc-presetchips', role: 'group', 'aria-label': t('context.presetsAria') },
+            presets.map((item) => {
+              return h(
+                'button',
+                {
+                  key: item.id,
+                  type: 'button',
+                  className: 'dsh-pc-preset',
+                  'data-preset': item.id,
+                  'aria-pressed': item.active,
+                  title: item.text,
+                  disabled: locked,
+                  onClick: () => applyContextPreset(item.text),
+                },
+                item.label,
+              )
+            }),
+          ),
+          h('span', { className: 'dsh-pc-presetnote', role: 'status', 'aria-live': 'polite' }, note),
+        )
+      }
+
+      function renderStructureSummary() {
+        const view = structureSummaryView(t, analysis)
+        if (!view) return null
+        return h(
+          'aside',
+          {
+            className: 'dsh-pc-structure',
+            'data-testid': 'structure-signals',
+            'aria-label': view.ariaLabel,
+          },
+          h(
+            'div',
+            { className: 'dsh-pc-structurehead' },
+            h('span', { className: 'dsh-pc-structuretitle' }, view.heading),
+            h('span', { className: 'dsh-pc-structuretag' }, view.note),
+          ),
+          h(
+            'ul',
+            { className: 'dsh-pc-structurelist' },
+            view.items.map((item) =>
+              h(
+                'li',
+                { key: item.id, className: 'dsh-pc-structureitem', 'data-signal': item.id },
+                h(
+                  'div',
+                  { className: 'dsh-pc-structuremeta' },
+                  h('strong', { className: 'dsh-pc-structurename' }, item.title),
+                  item.countText
+                    ? h('span', { className: 'dsh-pc-structurecount' }, item.countText)
+                    : null,
+                ),
+                item.message ? h('p', { className: 'dsh-pc-structuremsg' }, item.message) : null,
+              ),
+            ),
+          ),
+        )
+      }
+
       function renderResult() {
         if (!analysis) return null
         if (stale) {
@@ -1452,6 +1716,7 @@ window.__ModuleLoader__.load({
               h('strong', { className: 'dsh-pc-cleantitle' }, t('result.none')),
               h('p', { className: 'dsh-pc-note' }, t('result.cleanNote')),
             ),
+            renderStructureSummary(),
             analysis.stats?.protected &&
               (analysis.stats.protected.code || analysis.stats.protected.link || analysis.stats.protected.quote)
               ? h(
@@ -1486,6 +1751,7 @@ window.__ModuleLoader__.load({
             h('h3', { className: 'dsh-pc-resulttitle', role: 'status' }, t('result.heading', { n: analysis.total })),
             h('p', { className: 'dsh-pc-note' }, t('result.note')),
           ),
+          renderStructureSummary(),
           h(
             'div',
             { className: 'dsh-pc-chips', role: 'group', 'aria-label': t('result.filterAll') },
@@ -1826,6 +2092,7 @@ window.__ModuleLoader__.load({
                     disabled: locked,
                     onClick: () => {
                       setMode(id)
+                      setPresetNote('')
                       setError('')
                     },
                   },
@@ -1854,9 +2121,11 @@ window.__ModuleLoader__.load({
               disabled: locked,
               onChange: (event) => {
                 setContext(String(event.target.value || ''))
+                setPresetNote('')
                 setError('')
               },
             }),
+            renderContextPresets(),
           ),
           error
             ? h(
@@ -1972,6 +2241,7 @@ window.__ModuleLoader__.load({
                       onClick: () => {
                         if (locked) return
                         setMode(id)
+                        setPresetNote('')
                         setError('')
                       },
                     },
@@ -1999,9 +2269,11 @@ window.__ModuleLoader__.load({
                 disabled: locked,
                 onChange: (event) => {
                   setContext(String(event.target.value || ''))
+                  setPresetNote('')
                   setError('')
                 },
               }),
+              renderContextPresets(),
             ),
             h(
               'div',
