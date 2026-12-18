@@ -24,6 +24,7 @@ window.__ModuleLoader__.load({
     const RPC = '/dsh-prose-checkup/api'
     const MAX_TEXT = 12000
     const LEVELS = ['light', 'standard', 'deep']
+    const MODES = ['rewrite', 'review']
 
     const SAMPLE_TEXT = [
       '在这个 AI 飞速发展的时代，写作工具早已不只是“帮你写”，而是重新定义表达。接下来，本文将从三个方面展开说明。',
@@ -61,10 +62,19 @@ window.__ModuleLoader__.load({
           "label": "原文",
           "placeholder": "把中文稿子贴在这里…（代码、链接和引号内的引用会跳过）",
           "charCount": "{n} / {max}",
+          "editTab": "编辑",
+          "previewTab": "高亮预览",
+          "previewLabel": "原文高亮预览",
+          "previewHint": "点击高亮片段可定位到下方线索；点击线索卡可回到编辑并选中原文。",
+          "viewLabel": "原文视图",
           "sample": "填入示例",
           "clear": "清空",
           "shortcut": "Ctrl / ⌘ + Enter 体检",
-          "required": "先写点或贴点中文，再来体检。"
+          "required": "先写点或贴点中文，再来体检。",
+          "loadDraft": "带入输入框草稿",
+          "confirmDraft": "确认替换原文",
+          "draftConfirm": "原文区已有内容，再点一次会替换当前原文并重置体检结果。",
+          "overLimit": "已超出 {over} 字（当前 {n} / {max} 字）。请删减，或分成两段分别体检。"
         },
         "level": {
           "label": "改写力度",
@@ -75,14 +85,28 @@ window.__ModuleLoader__.load({
           "standardHint": "删模板和空评价，重写机械句。",
           "deepHint": "可重搭结构，细节与边界一个都不能丢。"
         },
+        "mode": {
+          "label": "交付形态",
+          "rewrite": "改写（纯正文）",
+          "review": "审校（逐条建议）",
+          "rewriteHint": "只交付改写后的正文，不加附注。",
+          "reviewHint": "按“原句 → 问题 → 建议改法或需补充的依据”逐条给建议，不擅自输出改写全文。"
+        },
+        "context": {
+          "label": "场景说明（可选）",
+          "placeholder": "例如：发在小红书，读者是刚入门的运营；想保留一点克制的口语感。",
+          "hint": "只作语气与取舍参考，不覆盖事实和规则。"
+        },
         "action": {
           "check": "体检这段文字",
           "recheck": "重新体检",
           "checking": "正在体检…",
           "brief": "带走改写单",
+          "briefReview": "带走审校单",
           "briefing": "正在生成…",
           "back": "返回体检",
           "copy": "复制改写单",
+          "copyReview": "复制审校单",
           "copyAgain": "再复制一次",
           "fill": "填入输入框",
           "fillAndClose": "填入并关闭",
@@ -98,7 +122,12 @@ window.__ModuleLoader__.load({
           "filterAll": "全部",
           "protected": "已跳过 {code} 段代码、{links} 个链接、{quotes} 处引用",
           "truncated": "只显示前 {shown} 处，共 {total} 处。",
-          "emptyGroup": "这一类没有命中。"
+          "emptyGroup": "这一类没有命中。",
+          "truncatedGroup": "该类命中位于前 {shown} 条之后，当前未展开。",
+          "dismiss": "忽略",
+          "restore": "恢复",
+          "dismissAria": "忽略这条线索：{matched}",
+          "restoreAria": "恢复这条线索：{matched}"
         },
         "group": {
           "template": "模板骨架",
@@ -108,12 +137,15 @@ window.__ModuleLoader__.load({
           "evidence": "待核实的主张"
         },
         "finding": {
-          "line": "第 {line} 行 · 第 {col} 列"
+          "line": "第 {line} 行 · 第 {col} 列",
+          "markAria": "第 {line} 行，{group}：{matched}。点击定位下方线索卡。"
         },
         "brief": {
           "heading": "给 DeepSeek 的改写单",
+          "headingReview": "给 DeepSeek 的审校单",
           "intro": "它会带上这份体检、力度和原文。发出去之前，你可以先看一眼。",
           "warning": "原样保留：数字、条件、否定、引用、代码和链接。原文没有的数据，不补。",
+          "warningReview": "审校单只列问题与建议改法或需补充的依据；不擅自改写全文，也不补造原文没有的证据。",
           "copied": "已复制。回到会话输入框，粘贴并发给 DeepSeek。",
           "copyFallback": "浏览器没让写剪贴板。已选中全文，请按 Ctrl+C / ⌘C。",
           "copyFail": "复制失败，请手动选中文本复制。",
@@ -122,7 +154,16 @@ window.__ModuleLoader__.load({
           "filled": "已填入当前对话的输入框。可以继续编辑，再发送。",
           "fillConfirm": "输入框里已有草稿。再点一次「覆盖草稿并填入」会替换它。",
           "fillUnavailable": "当前没有可用的对话输入框。请从输入框旁打开「人话体检」，或先复制改写单。",
-          "fillFail": "没能写入输入框，请先复制改写单。"
+          "fillUnavailableReview": "当前没有可用的对话输入框。请从输入框旁打开「人话体检」，或先复制审校单。",
+          "fillFail": "没能写入输入框，请先复制改写单。",
+          "fillFailReview": "没能写入输入框，请先复制审校单。",
+          "contextLabel": "补充语境（如：发给客户的邮件 / 技术文档）",
+          "contextPlaceholder": "可选：用途、读者、语气或发布平台",
+          "controlsHint": "调整力度或补充语境后，可在本页刷新。",
+          "dirty": "设置已更改，刷新后更新当前单子。",
+          "refresh": "刷新改写单",
+          "refreshReview": "刷新审校单",
+          "refreshing": "正在刷新…"
         },
         "common": {
           "error": "出了点问题",
@@ -153,10 +194,19 @@ window.__ModuleLoader__.load({
           "label": "Original text",
           "placeholder": "Paste Chinese prose here… (code, links and quoted text are skipped)",
           "charCount": "{n} / {max}",
+          "editTab": "Edit",
+          "previewTab": "Highlight preview",
+          "previewLabel": "Original text highlight preview",
+          "previewHint": "Click a highlight to jump to its clue below; click a clue card to edit and select the original text.",
+          "viewLabel": "Original text view",
           "sample": "Use an example",
           "clear": "Clear",
           "shortcut": "Ctrl / ⌘ + Enter to check",
-          "required": "Write or paste some Chinese text first."
+          "required": "Write or paste some Chinese text first.",
+          "loadDraft": "Use composer draft",
+          "confirmDraft": "Replace original text",
+          "draftConfirm": "The editor already has text. Click again to replace it and reset the checkup.",
+          "overLimit": "Over the limit by {over} characters ({n} / {max}). Trim it or split it into two passages and check each."
         },
         "level": {
           "label": "Rewrite strength",
@@ -167,14 +217,28 @@ window.__ModuleLoader__.load({
           "standardHint": "Remove templates and empty praise; rewrite mechanical sentences.",
           "deepHint": "Restructure freely, but keep every detail and boundary."
         },
+        "mode": {
+          "label": "Delivery",
+          "rewrite": "Rewrite (prose only)",
+          "review": "Review (itemized)",
+          "rewriteHint": "Deliver only the rewritten prose, with no notes around it.",
+          "reviewHint": "Give itemized notes as “original → issue → suggested fix or missing evidence”; do not rewrite the whole text."
+        },
+        "context": {
+          "label": "Context (optional)",
+          "placeholder": "e.g. A Xiaohongshu post for junior operations folks; keep a touch of restrained spoken tone.",
+          "hint": "Used only to gauge tone and trade-offs; it never overrides facts or the rules."
+        },
         "action": {
           "check": "Check this text",
           "recheck": "Check again",
           "checking": "Checking…",
           "brief": "Build rewrite brief",
+          "briefReview": "Build review brief",
           "briefing": "Preparing…",
           "back": "Back to checkup",
           "copy": "Copy rewrite brief",
+          "copyReview": "Copy review brief",
           "copyAgain": "Copy again",
           "fill": "Put in composer",
           "fillAndClose": "Put in composer & close",
@@ -190,7 +254,12 @@ window.__ModuleLoader__.load({
           "filterAll": "All",
           "protected": "Skipped {code} code span(s), {links} link(s), {quotes} quote(s)",
           "truncated": "Showing the first {shown} of {total} matches.",
-          "emptyGroup": "No matches in this group."
+          "emptyGroup": "No matches in this group.",
+          "truncatedGroup": "Matches in this group appear after the first {shown} and are not shown here.",
+          "dismiss": "Ignore",
+          "restore": "Restore",
+          "dismissAria": "Ignore this clue: {matched}",
+          "restoreAria": "Restore this clue: {matched}"
         },
         "group": {
           "template": "Template frame",
@@ -200,12 +269,15 @@ window.__ModuleLoader__.load({
           "evidence": "Claims to verify"
         },
         "finding": {
-          "line": "Line {line} · Col {col}"
+          "line": "Line {line} · Col {col}",
+          "markAria": "Line {line}, {group}: {matched}. Click to jump to its clue card below."
         },
         "brief": {
           "heading": "Rewrite brief for DeepSeek",
+          "headingReview": "Review brief for DeepSeek",
           "intro": "It carries the checkup, the strength and the original text. Read it once before sending.",
           "warning": "Keep numbers, conditions, negations, quotations, code and links intact. Never invent missing data.",
+          "warningReview": "The review only lists issues and suggested fixes or missing evidence; it does not rewrite the whole text or invent evidence.",
           "copied": "Copied. Go back to the composer, paste, and send it to DeepSeek.",
           "copyFallback": "The browser blocked the clipboard. The full text is selected: press Ctrl+C / ⌘C.",
           "copyFail": "Copy failed. Select the text and copy it manually.",
@@ -214,7 +286,16 @@ window.__ModuleLoader__.load({
           "filled": "Added to the current composer. You can keep editing before sending.",
           "fillConfirm": "The composer already has a draft. Click “Replace draft & put it in” once more to replace it.",
           "fillUnavailable": "There is no current composer on this screen. Open “Plain speech” beside the composer, or copy the brief first.",
-          "fillFail": "Could not write to the composer. Copy the rewrite brief instead."
+          "fillUnavailableReview": "There is no current composer on this screen. Open “Plain speech” beside the composer, or copy the review brief first.",
+          "fillFail": "Could not write to the composer. Copy the rewrite brief instead.",
+          "fillFailReview": "Could not write to the composer. Copy the review brief instead.",
+          "contextLabel": "Extra context (e.g. a client email / technical docs)",
+          "contextPlaceholder": "Optional: purpose, reader, tone or platform",
+          "controlsHint": "Adjust strength or add context, then refresh on this page.",
+          "dirty": "Settings changed. Refresh to update this brief.",
+          "refresh": "Refresh rewrite brief",
+          "refreshReview": "Refresh review brief",
+          "refreshing": "Refreshing…"
         },
         "common": {
           "error": "Something went wrong",
@@ -305,6 +386,182 @@ window.__ModuleLoader__.load({
       return { type: 'apply' }
     }
 
+    /**
+     * Decide how the "use composer draft" button should behave. Empty editors
+     * take the draft directly; a different non-empty editor needs a second
+     * click bound to the exact draft snapshot that was shown.
+     */
+    function planDraftLoad(state) {
+      const text = state && typeof state.text === 'string' ? state.text : ''
+      const liveDraft = state && typeof state.liveDraft === 'string' ? state.liveDraft : ''
+      if (!liveDraft.trim()) return { type: 'unavailable' }
+      if (text === liveDraft) return { type: 'focus' }
+      const confirmed = state && typeof state.confirmingDraft === 'string' ? state.confirmingDraft : null
+      if (text.trim() !== '' && confirmed !== liveDraft) return { type: 'confirm', draft: liveDraft }
+      return { type: 'apply' }
+    }
+
+    /** Split source text at finding offsets for the read-only highlight view. */
+    function previewSegments(text, findings) {
+      const source = typeof text === 'string' ? text : ''
+      const ordered = (Array.isArray(findings) ? findings : [])
+        .map((finding, index) => ({ finding, index }))
+        .filter(({ finding }) =>
+          finding &&
+          Number.isInteger(finding.start) &&
+          Number.isInteger(finding.end) &&
+          finding.start >= 0 &&
+          finding.end > finding.start &&
+          finding.end <= source.length,
+        )
+        .sort((a, b) =>
+          a.finding.start - b.finding.start ||
+          a.finding.end - b.finding.end ||
+          a.index - b.index,
+        )
+      const segments = []
+      let cursor = 0
+      for (const { finding } of ordered) {
+        if (finding.start < cursor) continue
+        if (finding.start > cursor) {
+          segments.push({ kind: 'text', text: source.slice(cursor, finding.start) })
+        }
+        segments.push({
+          kind: 'finding',
+          text: source.slice(finding.start, finding.end),
+          finding,
+        })
+        cursor = finding.end
+      }
+      if (cursor < source.length) segments.push({ kind: 'text', text: source.slice(cursor) })
+      return segments
+    }
+
+    /** Tab/Shift+Tab target within a focus-trap list; -1 means no focusables. */
+    function focusWrapIndex(count, index, backwards) {
+      if (!Number.isInteger(count) || count <= 0) return -1
+      if (!Number.isInteger(index) || index < 0 || index >= count) return backwards ? count - 1 : 0
+      if (backwards) return index === 0 ? count - 1 : index - 1
+      return index === count - 1 ? 0 : index + 1
+    }
+
+    function getTabbableElements(root) {
+      if (!root || typeof root.querySelectorAll !== 'function') return []
+      const nodes = root.querySelectorAll(
+        'button, input, select, textarea, a[href], [tabindex], [contenteditable="true"]',
+      )
+      return Array.from(nodes).filter((element) => {
+        if (element.disabled) return false
+        const tabindex = element.getAttribute('tabindex')
+        if (tabindex !== null && Number(tabindex) < 0) return false
+        if (element.getAttribute('aria-hidden') === 'true') return false
+        if (element.hidden) return false
+        if (typeof element.closest === 'function' && element.closest('[hidden]')) return false
+        return true
+      })
+    }
+
+    /** RPC payload for a brief, including ignored clues and the active language. */
+    function briefRequestArgs(state) {
+      const source = state && typeof state === 'object' ? state : {}
+      const sourceIgnored = source.ignoredIds
+      const ignored = Array.isArray(sourceIgnored)
+        ? sourceIgnored
+        : sourceIgnored && typeof sourceIgnored[Symbol.iterator] === 'function'
+          ? Array.from(sourceIgnored)
+          : []
+      return {
+        text: typeof source.text === 'string' ? source.text : '',
+        level: source.level,
+        mode: source.mode,
+        context: typeof source.context === 'string' ? source.context.trim() : '',
+        ignoreIds: Array.from(ignored).filter((id) => typeof id === 'string'),
+        lang: source.lang === 'en' ? 'en' : 'zh',
+      }
+    }
+
+    /**
+     * Approximate the visual top of a character offset in a wrapping textarea
+     * with an off-screen mirror. Returns null when layout measurement is not
+     * available (for example in a headless test sandbox).
+     */
+    function textTopInTextarea(textarea, index) {
+      const doc = textarea && textarea.ownerDocument
+      const view = doc && doc.defaultView
+      if (!doc || !doc.body || !view || typeof view.getComputedStyle !== 'function') return null
+      const value = String(textarea.value || '')
+      const safeIndex = Math.max(0, Math.min(value.length, Number.isFinite(index) ? Math.trunc(index) : 0))
+      const style = view.getComputedStyle(textarea)
+      const mirror = doc.createElement('div')
+      const properties = [
+        'boxSizing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+        'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+        'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight',
+        'letterSpacing', 'wordSpacing', 'tabSize', 'textIndent', 'textTransform',
+      ]
+      for (const property of properties) mirror.style[property] = style[property]
+      mirror.style.position = 'absolute'
+      mirror.style.visibility = 'hidden'
+      mirror.style.pointerEvents = 'none'
+      mirror.style.left = '-9999px'
+      mirror.style.top = '0'
+      mirror.style.height = 'auto'
+      mirror.style.overflow = 'hidden'
+      mirror.style.boxSizing = 'border-box'
+      mirror.style.whiteSpace = 'pre-wrap'
+      mirror.style.overflowWrap = 'break-word'
+      mirror.style.wordBreak = 'break-word'
+      const borderX =
+        (parseFloat(style.borderLeftWidth) || 0) + (parseFloat(style.borderRightWidth) || 0)
+      mirror.style.width = `${textarea.clientWidth + borderX}px`
+      mirror.textContent = value.slice(0, safeIndex)
+      const marker = doc.createElement('span')
+      marker.textContent = '\u200b'
+      mirror.appendChild(marker)
+      doc.body.appendChild(mirror)
+      let top = null
+      try {
+        top = marker.offsetTop
+      } catch {
+        top = null
+      }
+      mirror.remove()
+      return top
+    }
+
+    /**
+     * Focus the editor, select the finding's source range, and scroll the
+     * selected line roughly one third from the top of the textarea.
+     */
+    function scrollTextareaToRange(textarea, start, end) {
+      if (!textarea) return
+      const value = String(textarea.value || '')
+      const rawStart = Number.isFinite(start) ? Math.trunc(start) : 0
+      const rawEnd = Number.isFinite(end) ? Math.trunc(end) : rawStart
+      const safeStart = Math.max(0, Math.min(value.length, rawStart))
+      const safeEnd = Math.max(safeStart, Math.min(value.length, rawEnd))
+      try {
+        textarea.focus({ preventScroll: true })
+      } catch {
+        try {
+          textarea.focus()
+        } catch {
+          /* focus is best-effort */
+        }
+      }
+      try {
+        textarea.setSelectionRange(safeStart, safeEnd)
+      } catch {
+        /* selection is best-effort */
+      }
+      const top = textTopInTextarea(textarea, safeStart)
+      if (top === null) return
+      const height = textarea.clientHeight || 0
+      if (height <= 0) return
+      const maxScroll = Math.max(0, (textarea.scrollHeight || 0) - height)
+      textarea.scrollTop = Math.max(0, Math.min(maxScroll, top - Math.round(height / 3)))
+    }
+
     /* --------------------------------------------------------------- glyph */
 
     // A speech bubble with a small "pulse" check: listen to the prose, then
@@ -367,14 +624,19 @@ window.__ModuleLoader__.load({
 
     /* ------------------------------------------------------------------ rpc */
 
-    async function callRpc(method, args) {
+    async function callRpc(method, args, lang, signal) {
       try {
-        const response = await fetch(RPC, {
+        const options = {
           method: 'POST',
           credentials: 'same-origin',
-          headers: { 'content-type': 'application/json' },
+          headers: {
+            'content-type': 'application/json',
+            'x-prose-lang': lang === 'en' ? 'en' : 'zh',
+          },
           body: JSON.stringify({ method, args: args || {} }),
-        })
+        }
+        if (signal) options.signal = signal
+        const response = await fetch(RPC, options)
         let data = null
         try {
           data = await response.json()
@@ -399,6 +661,7 @@ window.__ModuleLoader__.load({
       'font:inherit;font-size:12px;line-height:1;white-space:nowrap;cursor:pointer;transition:background-color .15s ease,color .15s ease}',
       '.dsh-pc-trigger:hover,.dsh-pc-trigger[aria-expanded="true"]{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
       '.dsh-pc-trigger:focus-visible,.dsh-pc-close:focus-visible,.dsh-pc-btn:focus-visible,.dsh-pc-chip:focus-visible,',
+      '.dsh-pc-fselect:focus-visible,.dsh-pc-dismiss:focus-visible,.dsh-pc-mark:focus-visible,.dsh-pc-tab:focus-visible,.dsh-pc-preview:focus-visible,',
       '.dsh-pc-seg button:focus-visible,.dsh-pc-ghost:focus-visible,.dsh-pc-back:focus-visible,.dsh-pc-errretry:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
 
       '.dsh-pc-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:clamp(18px,7vh,72px) 12px 24px;',
@@ -434,9 +697,16 @@ window.__ModuleLoader__.load({
       '.dsh-pc-close:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
 
       '.dsh-pc-body{flex:1 1 auto;min-height:0;overflow:auto;padding:15px 18px 17px;scrollbar-gutter:stable}',
-      '.dsh-pc-fieldhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}',
+      '.dsh-pc-fieldhead{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-start;gap:6px 10px;margin-bottom:6px}',
       '.dsh-pc-label{font-size:12px;font-weight:650;letter-spacing:.03em;color:var(--dsw-alias-label-primary)}',
-      '.dsh-pc-count{font-size:11px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-pc-count{margin-left:auto;font-size:11px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-pc-count[data-over="true"]{color:var(--dsw-alias-state-error-primary);font-weight:650}',
+      '.dsh-pc-fieldlead{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0}',
+      '.dsh-pc-tabs{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2)}',
+      '.dsh-pc-tab{border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);padding:1px 7px;font:inherit;font-size:10.5px;line-height:1.6;cursor:pointer}',
+      '.dsh-pc-tab:hover:not(:disabled){color:var(--dsw-alias-label-primary)}',
+      '.dsh-pc-tab[aria-pressed="true"]{background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font-weight:650;box-shadow:0 1px 2px rgba(0,0,0,.12)}',
+      '.dsh-pc-tab:disabled{opacity:.55;cursor:default}',
       '.dsh-pc-editor{display:block;width:100%;min-height:126px;max-height:270px;resize:vertical;box-sizing:border-box;',
       'padding:10px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:11px;background:var(--dsw-alias-bg-layer-2);',
       'color:var(--dsw-alias-label-primary);font:inherit;font-size:13.5px;line-height:1.7;outline:none;',
@@ -444,12 +714,25 @@ window.__ModuleLoader__.load({
       '.dsh-pc-editor::placeholder{color:var(--dsw-alias-label-secondary);opacity:.78}',
       '.dsh-pc-editor:focus{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1px var(--dsw-alias-brand-primary)}',
       '.dsh-pc-editor:disabled{opacity:.62;cursor:default}',
+      '.dsh-pc-preview{display:block;width:100%;min-height:126px;max-height:270px;overflow:auto;box-sizing:border-box;padding:10px 12px;',
+      'border:1px solid var(--dsw-alias-border-l1);border-radius:11px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);',
+      'font:inherit;font-size:13.5px;line-height:1.7;white-space:pre-wrap;overflow-wrap:break-word}',
+      '.dsh-pc-previewhint{margin:5px 0 0;font-size:10.5px;line-height:1.55;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-pc-mark{border-radius:3px;padding:0 1px;color:inherit;cursor:pointer;text-decoration:none;background:rgba(160,132,102,.22);box-shadow:inset 0 -2px 0 var(--pc-mark,#A08466)}',
+      '.dsh-pc-mark:hover{filter:brightness(1.06)}',
+      '.dsh-pc-mark[data-group="template"]{--pc-mark:#A08466;background:rgba(160,132,102,.22)}',
+      '.dsh-pc-mark[data-group="hollow"]{--pc-mark:#D07B58;background:rgba(208,123,88,.22)}',
+      '.dsh-pc-mark[data-group="jargon"]{--pc-mark:#957CBB;background:rgba(149,124,187,.22)}',
+      '.dsh-pc-mark[data-group="evidence"]{--pc-mark:#4A91A0;background:rgba(74,145,160,.22)}',
+      '.dsh-pc-mark[data-group="degree"]{--pc-mark:#C19A44;background:rgba(193,154,68,.24)}',
+      '.dsh-pc-mark[data-dismissed="true"]{opacity:.42}',
       '.dsh-pc-editorbar{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-top:5px}',
       '.dsh-pc-shortcut{font-size:10.5px;color:var(--dsw-alias-label-secondary)}',
-      '.dsh-pc-editorlinks{display:flex;align-items:center;gap:12px;margin-left:auto}',
+      '.dsh-pc-editorlinks{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px 12px;margin-left:auto}',
       '.dsh-pc-ghost{border:0;background:transparent;padding:2px 0;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;cursor:pointer;text-decoration:underline;text-decoration-color:var(--dsw-alias-border-l2);text-underline-offset:3px}',
       '.dsh-pc-ghost:hover{color:var(--dsw-alias-label-primary)}',
       '.dsh-pc-ghost:disabled{opacity:.45;cursor:default;text-decoration:none}',
+      '.dsh-pc-ghost[data-confirming="true"]{color:var(--dsw-alias-state-warn-primary);text-decoration-color:currentColor}',
 
       '.dsh-pc-levelrow{margin-top:13px}',
       '.dsh-pc-levelhead{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 9px}',
@@ -461,6 +744,13 @@ window.__ModuleLoader__.load({
       '.dsh-pc-seg button:hover:not(:disabled){color:var(--dsw-alias-label-primary)}',
       '.dsh-pc-seg button[aria-pressed="true"]{background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font-weight:650;box-shadow:0 1px 3px rgba(0,0,0,.14)}',
       '.dsh-pc-seg button:disabled{opacity:.55;cursor:default}',
+      '.dsh-pc-seg.dsh-pc-seg-two{grid-template-columns:repeat(2,minmax(0,1fr))}',
+      '.dsh-pc-contextrow{margin-top:12px}',
+      '.dsh-pc-context{display:block;box-sizing:border-box;width:100%;margin-top:6px;padding:8px 11px;border:1px solid var(--dsw-alias-border-l1);',
+      'border-radius:10px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:1.6;outline:none}',
+      '.dsh-pc-context::placeholder{color:var(--dsw-alias-label-secondary);opacity:.78}',
+      '.dsh-pc-context:focus{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1px var(--dsw-alias-brand-primary)}',
+      '.dsh-pc-context:disabled{opacity:.62;cursor:default}',
 
       '.dsh-pc-error{display:flex;align-items:flex-start;gap:10px;margin-top:13px;padding:8px 10px 8px 11px;border:1px solid var(--dsw-alias-border-l2);',
       'border-left:3px solid var(--dsw-alias-state-error-primary);border-radius:8px;background:var(--dsw-alias-bg-layer-2);',
@@ -469,6 +759,9 @@ window.__ModuleLoader__.load({
       '.dsh-pc-errretry{flex:none;border:0;background:transparent;padding:0;color:var(--dsw-alias-label-primary);font:inherit;font-size:11.5px;',
       'text-decoration:underline;text-underline-offset:3px;cursor:pointer}',
       '.dsh-pc-errretry:disabled{opacity:.45;cursor:default}',
+      '.dsh-pc-overlimit{margin:7px 0 0;padding:7px 10px;border:1px solid var(--dsw-alias-border-l2);border-left:3px solid var(--dsw-alias-state-error-primary);',
+      'border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:1.55}',
+      '.dsh-pc-drafthint{margin:6px 0 0;font-size:11px;line-height:1.55;color:var(--dsw-alias-state-warn-primary)}',
 
       '.dsh-pc-result{margin-top:15px;padding-top:13px;border-top:1px dashed var(--dsw-alias-border-l1)}',
       '.dsh-pc-resulthead{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px}',
@@ -488,7 +781,7 @@ window.__ModuleLoader__.load({
       '.dsh-pc-dot[data-group="evidence"]{background:#4A91A0}',
       '.dsh-pc-dot[data-group="degree"]{background:#C19A44}',
       '.dsh-pc-findings{list-style:none;margin:6px 0 0;padding:0}',
-      '.dsh-pc-finding{position:relative;padding:10px 0 10px 12px;border-top:1px solid var(--dsw-alias-border-l2)}',
+      '.dsh-pc-finding{position:relative;display:flex;align-items:flex-start;gap:8px;padding:10px 0 10px 12px;border-top:1px solid var(--dsw-alias-border-l2)}',
       '.dsh-pc-finding:first-child{border-top:0}',
       '.dsh-pc-finding::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:2px;border-radius:2px;background:var(--pc-group,#999);opacity:.76}',
       '.dsh-pc-finding[data-group="template"]{--pc-group:#A08466}',
@@ -496,6 +789,16 @@ window.__ModuleLoader__.load({
       '.dsh-pc-finding[data-group="jargon"]{--pc-group:#957CBB}',
       '.dsh-pc-finding[data-group="evidence"]{--pc-group:#4A91A0}',
       '.dsh-pc-finding[data-group="degree"]{--pc-group:#C19A44}',
+      '.dsh-pc-finding[data-active="true"]{background:var(--dsw-alias-bg-layer-2);border-radius:8px}',
+      '.dsh-pc-finding[data-active="true"]::before{width:3px;opacity:1}',
+      '.dsh-pc-finding[data-dismissed="true"] .dsh-pc-fselect{opacity:.48}',
+      '.dsh-pc-finding[data-dismissed="true"]::before{opacity:.3}',
+      '.dsh-pc-fselect{flex:1 1 auto;min-width:0;display:block;margin:0;padding:0;border:0;border-radius:5px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
+      '.dsh-pc-fselect:hover .dsh-pc-ftitle{color:var(--dsw-alias-label-primary)}',
+      '.dsh-pc-dismiss{flex:none;margin:0;border:1px solid transparent;border-radius:7px;background:transparent;padding:2px 6px;color:var(--dsw-alias-label-secondary);',
+      'font:inherit;font-size:10.8px;line-height:1.5;cursor:pointer;text-decoration:underline;text-decoration-color:var(--dsw-alias-border-l2);text-underline-offset:2px}',
+      '.dsh-pc-dismiss:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
+      '.dsh-pc-dismiss:disabled{opacity:.45;cursor:default}',
       '.dsh-pc-fmeta{display:flex;align-items:center;gap:6px;font-size:10.8px;line-height:1.45;color:var(--dsw-alias-label-secondary)}',
       '.dsh-pc-fgroup{font-weight:600;letter-spacing:.02em}',
       '.dsh-pc-floc{margin-left:auto;flex:none;font-size:10.5px;font-variant-numeric:tabular-nums}',
@@ -503,7 +806,7 @@ window.__ModuleLoader__.load({
       '.dsh-pc-match{display:inline;border:1px solid var(--dsw-alias-border-l2);border-radius:5px;background:var(--dsw-alias-bg-layer-2);',
       'color:var(--dsw-alias-label-primary);padding:1px 5px;font-size:12.4px;font-weight:650;line-height:1.55;word-break:break-word}',
       '.dsh-pc-ftitle{font-size:11.5px;color:var(--dsw-alias-label-secondary)}',
-      '.dsh-pc-fmsg{margin:5px 0 0;font-size:12.2px;line-height:1.66;color:var(--dsw-alias-label-secondary);word-break:break-word}',
+      '.dsh-pc-fmsg{display:block;margin:5px 0 0;font-size:12.2px;line-height:1.66;color:var(--dsw-alias-label-secondary);word-break:break-word}',
       '.dsh-pc-protected,.dsh-pc-truncated{margin:8px 0 0;font-size:10.8px;line-height:1.55;color:var(--dsw-alias-label-secondary)}',
       '.dsh-pc-protected{padding-top:8px;border-top:1px dashed var(--dsw-alias-border-l2)}',
       '.dsh-pc-cleancard{margin-top:11px;padding:11px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}',
@@ -517,6 +820,16 @@ window.__ModuleLoader__.load({
       '.dsh-pc-back:hover{color:var(--dsw-alias-label-primary)}',
       '.dsh-pc-briefhead h3{margin:0;font-family:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC",serif;font-size:21px;line-height:1.35;font-weight:700;letter-spacing:.01em}',
       '.dsh-pc-briefintro{margin:3px 0 10px;font-size:12px;line-height:1.65;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-pc-briefcontrols{margin:10px 0 11px;padding:9px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}',
+      '.dsh-pc-briefrow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}',
+      '.dsh-pc-briefrow+.dsh-pc-briefrow{margin-top:8px}',
+      '.dsh-pc-briefcontrols .dsh-pc-seg{margin-top:0}',
+      '.dsh-pc-briefcontextrow{display:block}',
+      '.dsh-pc-briefcontext{display:block;width:100%;margin-top:5px;box-sizing:border-box}',
+      '.dsh-pc-briefrefresh{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-top:9px}',
+      '.dsh-pc-briefhint{margin:0;font-size:10.8px;line-height:1.5;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-pc-briefhint[data-dirty="true"]{color:var(--dsw-alias-state-warn-primary)}',
+      '.dsh-pc-refreshbtn{min-height:29px;padding:0 10px;font-size:11.5px}',
       '.dsh-pc-warning{display:flex;align-items:flex-start;gap:8px;margin:0 0 10px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;',
       'background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:11.5px;line-height:1.6}',
       '.dsh-pc-warnmark{width:16px;height:16px;flex:none;margin-top:1px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;',
@@ -590,6 +903,8 @@ window.__ModuleLoader__.load({
       const [view, setView] = React.useState('checkup')
       const [text, setText] = React.useState('')
       const [level, setLevel] = React.useState('standard')
+      const [mode, setMode] = React.useState('rewrite')
+      const [context, setContext] = React.useState('')
       const [analysis, setAnalysis] = React.useState(null)
       const [checkedText, setCheckedText] = React.useState('')
       const [brief, setBrief] = React.useState(null)
@@ -599,41 +914,110 @@ window.__ModuleLoader__.load({
       const [filter, setFilter] = React.useState('all')
       const [copyState, setCopyState] = React.useState('')
       const [fillState, setFillState] = React.useState('')
+      const [activeFinding, setActiveFinding] = React.useState('')
+      const [editorView, setEditorView] = React.useState('edit')
+      const [dismissedIds, setDismissedIds] = React.useState(() => new Set())
+      const [confirmingDraft, setConfirmingDraft] = React.useState(null)
 
       const textareaRef = React.useRef(null)
+      const previewRef = React.useRef(null)
       const promptRef = React.useRef(null)
       const copyBtnRef = React.useRef(null)
       const fillBtnRef = React.useRef(null)
       const confirmDraftRef = React.useRef(null)
+      const loadDraftConfirmRef = React.useRef(null)
+      const findingRefs = React.useRef(new Map())
+      const levelRef = React.useRef(level)
+      const modeRef = React.useRef(mode)
+      const contextRef = React.useRef(context)
+      const textRef = React.useRef(text)
+      const dismissedRef = React.useRef(dismissedIds)
+      const langRef = React.useRef(activeLanguage(props))
+      const briefControllerRef = React.useRef(null)
       const seqRef = React.useRef(0)
       const editorId = React.useId()
       const titleId = React.useId()
 
+      const lang = activeLanguage(props)
+      levelRef.current = level
+      modeRef.current = mode
+      contextRef.current = context
+      textRef.current = text
+      dismissedRef.current = dismissedIds
+      langRef.current = lang
       const stale = Boolean(analysis) && checkedText !== text
       const locked = busy !== ''
       const inputActions = props.inputActions
       const canFill = Boolean(inputActions && typeof inputActions.setDraft === 'function')
       const liveDraft = typeof props.liveDraft === 'string' ? props.liveDraft : ''
       const draftHasText = liveDraft.trim() !== ''
+      const overLimit = text.length > MAX_TEXT
+      const overBy = Math.max(0, text.length - MAX_TEXT)
+      const previewAvailable = Boolean(analysis) && !stale
+      const previewMode = editorView === 'preview' && previewAvailable
+      const loadDraftConfirming = confirmingDraft !== null && confirmingDraft === liveDraft && text !== liveDraft
+      const briefMode = brief && brief.mode === 'review' ? 'review' : 'rewrite'
+      const briefContext = brief && typeof brief.context === 'string' ? brief.context.trim() : ''
+      const briefLang = brief && brief.lang === 'en' ? 'en' : 'zh'
+      const briefDirty =
+        Boolean(brief) &&
+        (brief.level !== level ||
+          briefMode !== mode ||
+          briefContext !== context.trim() ||
+          briefLang !== lang)
 
       React.useEffect(() => {
         if (!active) return undefined
         const timer = window.setTimeout(() => {
           if (view === 'brief' && canFill && fillBtnRef.current) fillBtnRef.current.focus()
           else if (view === 'brief' && copyBtnRef.current) copyBtnRef.current.focus()
-          else if (view === 'checkup' && textareaRef.current) textareaRef.current.focus()
+          else if (view === 'checkup' && editorView === 'edit' && textareaRef.current) textareaRef.current.focus()
         }, 0)
         return () => window.clearTimeout(timer)
-      }, [active, view, canFill])
+      }, [active, view, canFill, editorView])
 
       React.useEffect(() => {
         if (active) return
-        setFillState('')
+        seqRef.current += 1
+        if (briefControllerRef.current) {
+          try {
+            briefControllerRef.current.abort()
+          } catch {
+            /* the request already finished */
+          }
+          briefControllerRef.current = null
+        }
         confirmDraftRef.current = null
+        loadDraftConfirmRef.current = null
+        setConfirmingDraft(null)
+        setFillState('')
+        setBusy('')
       }, [active])
 
+      React.useEffect(
+        () => () => {
+          seqRef.current += 1
+          if (briefControllerRef.current) {
+            try {
+              briefControllerRef.current.abort()
+            } catch {
+              /* the request already finished */
+            }
+            briefControllerRef.current = null
+          }
+        },
+        [],
+      )
+
       function handleTextChange(event) {
-        setText(String(event.target.value || ''))
+        const next = String(event.target.value || '')
+        if (next !== text) {
+          loadDraftConfirmRef.current = null
+          setConfirmingDraft(null)
+          setDismissedIds(new Set())
+          setActiveFinding('')
+        }
+        setText(next)
         setError('')
       }
 
@@ -643,13 +1027,19 @@ window.__ModuleLoader__.load({
         setText(SAMPLE_TEXT)
         setAnalysis(null)
         setCheckedText('')
+        setBrief(null)
+        setDismissedIds(new Set())
+        setActiveFinding('')
         setFilter('all')
         setError('')
         setErrorAction('check')
         setView('checkup')
+        setEditorView('edit')
         setCopyState('')
         setFillState('')
         confirmDraftRef.current = null
+        loadDraftConfirmRef.current = null
+        setConfirmingDraft(null)
         window.setTimeout(() => {
           if (textareaRef.current) textareaRef.current.focus()
         }, 0)
@@ -662,16 +1052,129 @@ window.__ModuleLoader__.load({
         setAnalysis(null)
         setCheckedText('')
         setBrief(null)
+        setDismissedIds(new Set())
+        setActiveFinding('')
         setFilter('all')
         setError('')
         setErrorAction('check')
         setView('checkup')
+        setEditorView('edit')
+        setCopyState('')
+        setFillState('')
+        confirmDraftRef.current = null
+        loadDraftConfirmRef.current = null
+        setConfirmingDraft(null)
+        window.setTimeout(() => {
+          if (textareaRef.current) textareaRef.current.focus()
+        }, 0)
+      }
+
+      function switchEditorView(next) {
+        if (locked || next === editorView) return
+        if (next === 'preview' && !previewAvailable) return
+        setEditorView(next)
+        setActiveFinding('')
+        if (next === 'preview') {
+          window.setTimeout(() => {
+            if (previewRef.current) previewRef.current.focus()
+          }, 0)
+        }
+      }
+
+      function handleDraftLoad() {
+        if (locked) return
+        const decision = planDraftLoad({
+          text,
+          liveDraft,
+          confirmingDraft: loadDraftConfirmRef.current,
+        })
+        if (decision.type === 'unavailable') {
+          loadDraftConfirmRef.current = null
+          setConfirmingDraft(null)
+          return
+        }
+        if (decision.type === 'focus') {
+          loadDraftConfirmRef.current = null
+          setConfirmingDraft(null)
+          if (editorView !== 'edit') setEditorView('edit')
+          window.setTimeout(() => {
+            if (textareaRef.current) textareaRef.current.focus()
+          }, 0)
+          return
+        }
+        if (decision.type === 'confirm') {
+          // Replacing existing text with a different composer draft needs a
+          // second click bound to the exact draft snapshot that was shown.
+          loadDraftConfirmRef.current = decision.draft
+          setConfirmingDraft(decision.draft)
+          setError('')
+          return
+        }
+        seqRef.current += 1
+        loadDraftConfirmRef.current = null
+        setConfirmingDraft(null)
+        setText(decision.draft)
+        setAnalysis(null)
+        setCheckedText('')
+        setBrief(null)
+        setDismissedIds(new Set())
+        setActiveFinding('')
+        setFilter('all')
+        setError('')
+        setErrorAction('check')
+        setView('checkup')
+        setEditorView('edit')
         setCopyState('')
         setFillState('')
         confirmDraftRef.current = null
         window.setTimeout(() => {
           if (textareaRef.current) textareaRef.current.focus()
         }, 0)
+      }
+
+      function selectFinding(finding) {
+        if (!finding) return
+        setActiveFinding(finding.id)
+        setEditorView('edit')
+        window.setTimeout(() => {
+          scrollTextareaToRange(textareaRef.current, finding.start, finding.end)
+        }, 0)
+      }
+
+      function selectPreviewFinding(findingId) {
+        const list = analysis && Array.isArray(analysis.findings) ? analysis.findings : []
+        const finding = list.find((item) => item.id === findingId)
+        if (!finding) return
+        setActiveFinding(findingId)
+        setFilter('all')
+        window.setTimeout(() => {
+          const button = findingRefs.current.get(findingId)
+          if (!button) return
+          const item =
+            typeof button.closest === 'function' ? button.closest('li') || button : button
+          if (typeof item.scrollIntoView === 'function') {
+            try {
+              item.scrollIntoView({ block: 'center', behavior: 'smooth' })
+            } catch {
+              item.scrollIntoView()
+            }
+          }
+          if (typeof button.focus === 'function') {
+            try {
+              button.focus({ preventScroll: true })
+            } catch {
+              button.focus()
+            }
+          }
+        }, 0)
+      }
+
+      function toggleDismissed(findingId) {
+        if (locked) return
+        const next = new Set(dismissedIds)
+        if (next.has(findingId)) next.delete(findingId)
+        else next.add(findingId)
+        setDismissedIds(next)
       }
 
       async function runCheck() {
@@ -682,11 +1185,13 @@ window.__ModuleLoader__.load({
           setErrorAction('check')
           return
         }
+        if (requestText.length > MAX_TEXT) return
         const seq = ++seqRef.current
+        const lang = activeLanguage(props)
         setBusy('check')
         setError('')
         try {
-          const result = await callRpc('analyze', { text: requestText, level })
+          const result = await callRpc('analyze', { text: requestText, level, lang }, lang)
           if (seqRef.current !== seq) return
           if (!result || result.ok !== true) {
             setError(result?.offline ? t('common.offline') : result?.reason || t('common.error'))
@@ -695,10 +1200,74 @@ window.__ModuleLoader__.load({
           }
           setAnalysis(result)
           setCheckedText(requestText)
+          setBrief(null)
+          setDismissedIds(new Set())
+          setActiveFinding('')
           setFilter('all')
           setView('checkup')
         } finally {
           if (seqRef.current === seq) setBusy('')
+        }
+      }
+
+      function briefSettingsStillMatch(snapshot) {
+        if (textRef.current !== snapshot.text) return false
+        if (levelRef.current !== snapshot.level) return false
+        if (modeRef.current !== snapshot.mode) return false
+        if (contextRef.current.trim() !== snapshot.context) return false
+        if (langRef.current !== snapshot.lang) return false
+        const current = dismissedRef.current
+        if (current.size !== snapshot.ignoredIds.size) return false
+        for (const id of snapshot.ignoredIds) if (!current.has(id)) return false
+        return true
+      }
+
+      async function requestBrief(snapshot, refresh) {
+        if (briefControllerRef.current) {
+          try {
+            briefControllerRef.current.abort()
+          } catch {
+            /* the previous request already finished */
+          }
+        }
+        const seq = ++seqRef.current
+        const controller = typeof AbortController === 'function' ? new AbortController() : null
+        briefControllerRef.current = controller
+        setBusy('brief')
+        setError('')
+        try {
+          const args = briefRequestArgs({
+            text: snapshot.text,
+            level: snapshot.level,
+            mode: snapshot.mode,
+            context: snapshot.context,
+            ignoredIds: snapshot.ignoredIds,
+            lang: snapshot.lang,
+          })
+          const result = await callRpc(
+            'brief',
+            args,
+            snapshot.lang,
+            controller ? controller.signal : undefined,
+          )
+          if (seqRef.current !== seq) return
+          if (!result || result.ok !== true || typeof result.prompt !== 'string') {
+            setError(result?.offline ? t('common.offline') : result?.reason || t('common.error'))
+            setErrorAction(refresh ? 'refresh' : 'brief')
+            return
+          }
+          // An in-flight response must never replace newer text or settings.
+          if (!briefSettingsStillMatch(snapshot)) return
+          setBrief(result)
+          setCopyState('')
+          setFillState('')
+          confirmDraftRef.current = null
+          if (!refresh) setView('brief')
+        } finally {
+          if (seqRef.current === seq) {
+            setBusy('')
+            if (briefControllerRef.current === controller) briefControllerRef.current = null
+          }
         }
       }
 
@@ -710,30 +1279,45 @@ window.__ModuleLoader__.load({
           setErrorAction('check')
           return
         }
+        if (requestText.length > MAX_TEXT) return
         if (analysis && checkedText !== requestText) {
           setError(t('result.stale'))
           setErrorAction('check')
           return
         }
-        const seq = ++seqRef.current
-        setBusy('brief')
-        setError('')
-        try {
-          const result = await callRpc('brief', { text: requestText, level })
-          if (seqRef.current !== seq) return
-          if (!result || result.ok !== true || typeof result.prompt !== 'string') {
-            setError(result?.offline ? t('common.offline') : result?.reason || t('common.error'))
-            setErrorAction('brief')
-            return
-          }
-          setBrief(result)
-          setCopyState('')
-          setFillState('')
-          confirmDraftRef.current = null
-          setView('brief')
-        } finally {
-          if (seqRef.current === seq) setBusy('')
+        await requestBrief(
+          {
+            text: requestText,
+            level,
+            mode,
+            context: context.trim(),
+            ignoredIds: new Set(dismissedIds),
+            lang: activeLanguage(props),
+          },
+          false,
+        )
+      }
+
+      async function refreshBrief() {
+        if (locked || !brief || !analysis) return
+        const requestText = checkedText
+        if (!requestText.trim() || requestText.length > MAX_TEXT) return
+        if (checkedText !== text) {
+          setError(t('result.stale'))
+          setErrorAction('check')
+          return
         }
+        await requestBrief(
+          {
+            text: requestText,
+            level,
+            mode,
+            context: context.trim(),
+            ignoredIds: new Set(dismissedIds),
+            lang: activeLanguage(props),
+          },
+          true,
+        )
       }
 
       async function copyBrief() {
@@ -823,15 +1407,28 @@ window.__ModuleLoader__.load({
       }
 
       function goBack() {
+        seqRef.current += 1
+        if (briefControllerRef.current) {
+          try {
+            briefControllerRef.current.abort()
+          } catch {
+            /* the request already finished */
+          }
+          briefControllerRef.current = null
+        }
+        setBusy('')
+        setError('')
         setCopyState('')
         setFillState('')
         confirmDraftRef.current = null
         setView('checkup')
+        setEditorView('edit')
       }
 
       function retryFailed() {
         if (locked) return
-        if (errorAction === 'brief') buildBrief()
+        if (errorAction === 'refresh') refreshBrief()
+        else if (errorAction === 'brief') buildBrief()
         else runCheck()
       }
 
@@ -873,6 +1470,13 @@ window.__ModuleLoader__.load({
         const shown = analysis.findings || []
         const visible = filter === 'all' ? shown : shown.filter((item) => item.group === filter)
         const groups = analysis.groups || []
+        let emptyGroupMessage = t('result.emptyGroup')
+        if (filter !== 'all' && analysis.truncated) {
+          const info = groups.find((group) => group.id === filter)
+          if (info && info.count > 0) {
+            emptyGroupMessage = t('result.truncatedGroup', { shown: analysis.shown })
+          }
+        }
         return h(
           'section',
           { className: 'dsh-pc-result', 'aria-label': t('result.heading', { n: analysis.total }) },
@@ -914,38 +1518,69 @@ window.__ModuleLoader__.load({
             ),
           ),
           visible.length === 0
-            ? h('p', { className: 'dsh-pc-note' }, t('result.emptyGroup'))
+            ? h('p', { className: 'dsh-pc-note' }, emptyGroupMessage)
             : h(
                 'ol',
                 { className: 'dsh-pc-findings' },
-                visible.map((finding, index) =>
-                  h(
+                visible.map((finding, index) => {
+                  const dismissed = dismissedIds.has(finding.id)
+                  const active = activeFinding === finding.id
+                  return h(
                     'li',
                     {
                       key: `${finding.id || index}-${finding.start}`,
                       className: 'dsh-pc-finding',
                       'data-group': finding.group,
+                      'data-dismissed': dismissed ? 'true' : undefined,
+                      'data-active': active ? 'true' : undefined,
                     },
                     h(
-                      'div',
-                      { className: 'dsh-pc-fmeta' },
-                      h('span', { className: 'dsh-pc-dot', 'data-group': finding.group, 'aria-hidden': true }),
-                      h('span', { className: 'dsh-pc-fgroup' }, t(`group.${finding.group}`)),
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'dsh-pc-fselect',
+                        ref: (node) => {
+                          if (node) findingRefs.current.set(finding.id, node)
+                          else findingRefs.current.delete(finding.id)
+                        },
+                        'aria-pressed': active,
+                        onClick: () => selectFinding(finding),
+                      },
                       h(
-                        'span',
-                        { className: 'dsh-pc-floc' },
-                        t('finding.line', { line: finding.line, col: finding.column }),
+                        'div',
+                        { className: 'dsh-pc-fmeta' },
+                        h('span', { className: 'dsh-pc-dot', 'data-group': finding.group, 'aria-hidden': true }),
+                        h('span', { className: 'dsh-pc-fgroup' }, t(`group.${finding.group}`)),
+                        h(
+                          'span',
+                          { className: 'dsh-pc-floc' },
+                          t('finding.line', { line: finding.line, col: finding.column }),
+                        ),
                       ),
+                      h(
+                        'div',
+                        { className: 'dsh-pc-fmain' },
+                        h('mark', { className: 'dsh-pc-match' }, `“${finding.matched}”`),
+                        h('span', { className: 'dsh-pc-ftitle' }, finding.title),
+                      ),
+                      h('p', { className: 'dsh-pc-fmsg' }, finding.message),
                     ),
                     h(
-                      'div',
-                      { className: 'dsh-pc-fmain' },
-                      h('mark', { className: 'dsh-pc-match' }, `“${finding.matched}”`),
-                      h('span', { className: 'dsh-pc-ftitle' }, finding.title),
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'dsh-pc-dismiss',
+                        disabled: locked,
+                        'aria-pressed': dismissed,
+                        'aria-label': t(dismissed ? 'result.restoreAria' : 'result.dismissAria', {
+                          matched: finding.matched,
+                        }),
+                        onClick: () => toggleDismissed(finding.id),
+                      },
+                      t(dismissed ? 'result.restore' : 'result.dismiss'),
                     ),
-                    h('p', { className: 'dsh-pc-fmsg' }, finding.message),
-                  ),
-                ),
+                  )
+                }),
               ),
           analysis.truncated
             ? h(
@@ -970,6 +1605,12 @@ window.__ModuleLoader__.load({
       }
 
       function renderCheckup() {
+        const segments = previewMode
+          ? previewSegments(text, Array.isArray(analysis.findings) ? analysis.findings : [])
+          : []
+        const describedBy = [overLimit ? `${editorId}-over` : '', loadDraftConfirming ? `${editorId}-draft` : '']
+          .filter(Boolean)
+          .join(' ')
         return h(
           React.Fragment,
           null,
@@ -979,29 +1620,110 @@ window.__ModuleLoader__.load({
             h('label', { className: 'dsh-pc-label', htmlFor: editorId }, t('editor.label')),
             h(
               'span',
-              { className: 'dsh-pc-count' },
+              {
+                className: 'dsh-pc-count',
+                'data-over': overLimit ? 'true' : undefined,
+                role: 'status',
+                'aria-live': 'polite',
+              },
               t('editor.charCount', { n: text.length, max: MAX_TEXT }),
             ),
+            previewAvailable
+              ? h(
+                  'div',
+                  { className: 'dsh-pc-tabs', role: 'group', 'aria-label': t('editor.viewLabel') },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'dsh-pc-tab',
+                      'aria-pressed': !previewMode,
+                      disabled: locked,
+                      onClick: () => switchEditorView('edit'),
+                    },
+                    t('editor.editTab'),
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'dsh-pc-tab',
+                      'aria-pressed': previewMode,
+                      disabled: locked,
+                      onClick: () => switchEditorView('preview'),
+                    },
+                    t('editor.previewTab'),
+                  ),
+                )
+              : null,
           ),
-          h('textarea', {
-            id: editorId,
-            ref: textareaRef,
-            className: 'dsh-pc-editor',
-            value: text,
-            rows: 6,
-            maxLength: MAX_TEXT,
-            placeholder: t('editor.placeholder'),
-            spellCheck: false,
-            disabled: locked,
-            'aria-label': t('editor.label'),
-            onChange: handleTextChange,
-            onKeyDown: (event) => {
-              if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-                event.preventDefault()
-                if (!locked) runCheck()
-              }
-            },
-          }),
+          previewMode
+            ? h(
+                'div',
+                {
+                  ref: previewRef,
+                  className: 'dsh-pc-preview',
+                  role: 'group',
+                  tabIndex: 0,
+                  'aria-label': t('editor.previewLabel'),
+                },
+                segments.map((segment, index) => {
+                  if (segment.kind !== 'finding') {
+                    return h(React.Fragment, { key: `seg-${index}` }, segment.text)
+                  }
+                  const finding = segment.finding
+                  const dismissed = dismissedIds.has(finding.id)
+                  const markLabel = t('finding.markAria', {
+                    line: finding.line,
+                    group: t(`group.${finding.group}`),
+                    matched: finding.matched,
+                  })
+                  return h(
+                    'mark',
+                    {
+                      key: `mark-${finding.id}-${index}`,
+                      className: 'dsh-pc-mark',
+                      'data-group': finding.group,
+                      'data-dismissed': dismissed ? 'true' : undefined,
+                      role: 'button',
+                      tabIndex: 0,
+                      title: markLabel,
+                      'aria-label': markLabel,
+                      onClick: () => selectPreviewFinding(finding.id),
+                      onKeyDown: (event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault()
+                          selectPreviewFinding(finding.id)
+                        }
+                      },
+                    },
+                    segment.text,
+                  )
+                }),
+              )
+            : h('textarea', {
+                id: editorId,
+                ref: textareaRef,
+                className: 'dsh-pc-editor',
+                value: text,
+                rows: 6,
+                placeholder: t('editor.placeholder'),
+                spellCheck: false,
+                disabled: locked,
+                'aria-label': t('editor.label'),
+                'aria-invalid': overLimit ? true : undefined,
+                'aria-describedby': describedBy || undefined,
+                onChange: handleTextChange,
+                onKeyDown: (event) => {
+                  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                    event.preventDefault()
+                    if (!locked && text.length <= MAX_TEXT) runCheck()
+                  }
+                },
+              }),
+          previewMode
+            ? h('p', { className: 'dsh-pc-previewhint' }, t('editor.previewHint'))
+            : null,
           h(
             'div',
             { className: 'dsh-pc-editorbar' },
@@ -1024,8 +1746,35 @@ window.__ModuleLoader__.load({
                 },
                 t('editor.clear'),
               ),
+              canFill && draftHasText
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'dsh-pc-ghost',
+                      disabled: locked,
+                      'data-confirming': loadDraftConfirming ? 'true' : undefined,
+                      onClick: handleDraftLoad,
+                    },
+                    loadDraftConfirming ? t('editor.confirmDraft') : t('editor.loadDraft'),
+                  )
+                : null,
             ),
           ),
+          overLimit
+            ? h(
+                'div',
+                { id: `${editorId}-over`, className: 'dsh-pc-overlimit', role: 'alert' },
+                t('editor.overLimit', { over: overBy, n: text.length, max: MAX_TEXT }),
+              )
+            : null,
+          loadDraftConfirming
+            ? h(
+                'p',
+                { id: `${editorId}-draft`, className: 'dsh-pc-drafthint', role: 'status' },
+                t('editor.draftConfirm'),
+              )
+            : null,
           h(
             'div',
             { className: 'dsh-pc-levelrow' },
@@ -1054,6 +1803,61 @@ window.__ModuleLoader__.load({
               ),
             ),
           ),
+          h(
+            'div',
+            { className: 'dsh-pc-levelrow' },
+            h(
+              'div',
+              { className: 'dsh-pc-levelhead' },
+              h('span', { className: 'dsh-pc-label' }, t('mode.label')),
+              h('span', { className: 'dsh-pc-levelhint' }, t(`mode.${mode}Hint`)),
+            ),
+            h(
+              'div',
+              { className: 'dsh-pc-seg dsh-pc-seg-two', role: 'group', 'aria-label': t('mode.label') },
+              MODES.map((id) =>
+                h(
+                  'button',
+                  {
+                    key: id,
+                    type: 'button',
+                    'aria-pressed': mode === id,
+                    title: t(`mode.${id}Hint`),
+                    disabled: locked,
+                    onClick: () => {
+                      setMode(id)
+                      setError('')
+                    },
+                  },
+                  t(`mode.${id}`),
+                ),
+              ),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'dsh-pc-contextrow' },
+            h(
+              'div',
+              { className: 'dsh-pc-levelhead' },
+              h('label', { className: 'dsh-pc-label', htmlFor: `${editorId}-context` }, t('context.label')),
+              h('span', { className: 'dsh-pc-levelhint' }, t('context.hint')),
+            ),
+            h('input', {
+              id: `${editorId}-context`,
+              type: 'text',
+              className: 'dsh-pc-context',
+              value: context,
+              maxLength: 500,
+              placeholder: t('context.placeholder'),
+              spellCheck: false,
+              disabled: locked,
+              onChange: (event) => {
+                setContext(String(event.target.value || ''))
+                setError('')
+              },
+            }),
+          ),
           error
             ? h(
                 'div',
@@ -1077,6 +1881,7 @@ window.__ModuleLoader__.load({
 
       function renderBrief() {
         if (!brief) return null
+        const review = brief.mode === 'review'
         const copied = copyState === 'done' || copyState === 'fallback'
         let status = ''
         if (copyState) status = t(`brief.${copyState === 'done' ? 'copied' : copyState === 'fallback' ? 'copyFallback' : 'copyFail'}`)
@@ -1089,10 +1894,10 @@ window.__ModuleLoader__.load({
           fillStatus = t('brief.fillConfirm')
           fillTone = 'fallback'
         } else if (fillState === 'unavailable') {
-          fillStatus = t('brief.fillUnavailable')
+          fillStatus = t(review ? 'brief.fillUnavailableReview' : 'brief.fillUnavailable')
           fillTone = 'fail'
         } else if (fillState === 'fail') {
-          fillStatus = t('brief.fillFail')
+          fillStatus = t(review ? 'brief.fillFailReview' : 'brief.fillFail')
           fillTone = 'fail'
         }
         return h(
@@ -1111,14 +1916,125 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'dsh-pc-briefhead' },
-            h('h3', null, t('brief.heading')),
+            h('h3', null, t(review ? 'brief.headingReview' : 'brief.heading')),
             h('p', { className: 'dsh-pc-briefintro' }, t('brief.intro')),
+          ),
+          h(
+            'div',
+            { className: 'dsh-pc-briefcontrols' },
+            h(
+              'div',
+              { className: 'dsh-pc-briefrow' },
+              h('span', { className: 'dsh-pc-label' }, t('level.label')),
+              h(
+                'div',
+                { className: 'dsh-pc-seg', role: 'group', 'aria-label': t('level.label') },
+                LEVELS.map((id) =>
+                  h(
+                    'button',
+                    {
+                      key: id,
+                      type: 'button',
+                      'aria-pressed': level === id,
+                      title: t(`level.${id}Hint`),
+                      disabled: locked,
+                      onClick: () => {
+                        if (locked) return
+                        setLevel(id)
+                        setError('')
+                      },
+                    },
+                    t(`level.${id}`),
+                  ),
+                ),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'dsh-pc-briefrow' },
+              h('span', { className: 'dsh-pc-label' }, t('mode.label')),
+              h(
+                'div',
+                {
+                  className: 'dsh-pc-seg dsh-pc-seg-two',
+                  role: 'group',
+                  'aria-label': t('mode.label'),
+                },
+                MODES.map((id) =>
+                  h(
+                    'button',
+                    {
+                      key: id,
+                      type: 'button',
+                      'aria-pressed': mode === id,
+                      title: t(`mode.${id}Hint`),
+                      disabled: locked,
+                      onClick: () => {
+                        if (locked) return
+                        setMode(id)
+                        setError('')
+                      },
+                    },
+                    t(`mode.${id}`),
+                  ),
+                ),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'dsh-pc-briefrow dsh-pc-briefcontextrow' },
+              h(
+                'label',
+                { className: 'dsh-pc-label', htmlFor: `${editorId}-brief-context` },
+                t('brief.contextLabel'),
+              ),
+              h('input', {
+                id: `${editorId}-brief-context`,
+                type: 'text',
+                className: 'dsh-pc-context dsh-pc-briefcontext',
+                value: context,
+                maxLength: 500,
+                placeholder: t('brief.contextPlaceholder'),
+                spellCheck: false,
+                disabled: locked,
+                onChange: (event) => {
+                  setContext(String(event.target.value || ''))
+                  setError('')
+                },
+              }),
+            ),
+            h(
+              'div',
+              { className: 'dsh-pc-briefrefresh' },
+              h(
+                'p',
+                {
+                  className: 'dsh-pc-briefhint',
+                  'data-dirty': briefDirty ? 'true' : undefined,
+                  role: 'status',
+                  'aria-live': 'polite',
+                },
+                briefDirty ? t('brief.dirty') : t('brief.controlsHint'),
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'dsh-pc-btn dsh-pc-refreshbtn',
+                  disabled: locked || !briefDirty,
+                  onClick: refreshBrief,
+                },
+                busy === 'brief'
+                  ? t('brief.refreshing')
+                  : t(mode === 'review' ? 'brief.refreshReview' : 'brief.refresh'),
+              ),
+            ),
           ),
           h(
             'div',
             { className: 'dsh-pc-warning' },
             h('span', { className: 'dsh-pc-warnmark', 'aria-hidden': true }, '!'),
-            h('span', null, t('brief.warning')),
+            h('span', null, t(review ? 'brief.warningReview' : 'brief.warning')),
           ),
           h('textarea', {
             ref: promptRef,
@@ -1127,7 +2043,7 @@ window.__ModuleLoader__.load({
             readOnly: true,
             rows: 12,
             spellCheck: false,
-            'aria-label': t('brief.heading'),
+            'aria-label': t(review ? 'brief.headingReview' : 'brief.heading'),
             onFocus: (event) => {
               // A single click should not leave the caret in the middle of a
               // read-only prompt. Selection is what makes the keyboard fallback
@@ -1166,6 +2082,7 @@ window.__ModuleLoader__.load({
 
       let footer
       if (view === 'brief') {
+        const review = brief && brief.mode === 'review'
         const copied = copyState === 'done' || copyState === 'fallback'
         const confirmingFill = fillState === 'confirm' && draftHasText
         let fillLabel = canFill ? (onClose ? t('action.fillAndClose') : t('action.fill')) : t('action.fill')
@@ -1204,11 +2121,12 @@ window.__ModuleLoader__.load({
               {
                 type: 'button',
                 ref: copyBtnRef,
-                className: 'dsh-pc-btn primary',
+                className: canFill ? 'dsh-pc-btn' : 'dsh-pc-btn primary',
                 onClick: copyBrief,
+                disabled: locked,
               },
               COPY_ICON,
-              copied ? t('action.copyAgain') : t('action.copy'),
+              copied ? t('action.copyAgain') : t(review ? 'action.copyReview' : 'action.copy'),
             ),
             h(
               'button',
@@ -1217,7 +2135,10 @@ window.__ModuleLoader__.load({
                 ref: fillBtnRef,
                 className: canFill ? 'dsh-pc-btn primary' : 'dsh-pc-btn',
                 onClick: fillIntoComposer,
-                title: canFill ? undefined : t('brief.fillUnavailable'),
+                disabled: locked,
+                title: canFill
+                  ? undefined
+                  : t(review ? 'brief.fillUnavailableReview' : 'brief.fillUnavailable'),
               },
               fillLabel,
             ),
@@ -1238,9 +2159,11 @@ window.__ModuleLoader__.load({
                     type: 'button',
                     className: 'dsh-pc-btn',
                     onClick: buildBrief,
-                    disabled: locked || !text.trim(),
+                    disabled: locked || !text.trim() || overLimit,
                   },
-                  busy === 'brief' ? t('action.briefing') : t('action.brief'),
+                  busy === 'brief'
+                    ? t('action.briefing')
+                    : t(mode === 'review' ? 'action.briefReview' : 'action.brief'),
                 )
               : null,
             h(
@@ -1249,7 +2172,7 @@ window.__ModuleLoader__.load({
                 type: 'button',
                 className: 'dsh-pc-btn primary',
                 onClick: runCheck,
-                disabled: locked || !text.trim(),
+                disabled: locked || !text.trim() || overLimit,
               },
               busy === 'check' ? t('action.checking') : analysis ? t('action.recheck') : t('action.check'),
             ),
@@ -1320,6 +2243,7 @@ window.__ModuleLoader__.load({
     function CheckupLauncher(props) {
       const [open, setOpen] = React.useState(false)
       const triggerRef = React.useRef(null)
+      const overlayRef = React.useRef(null)
       const close = React.useCallback(() => {
         // Move focus out of the dialog before hiding it. Otherwise the focused
         // editor becomes a descendant of an aria-hidden/display:none subtree
@@ -1331,10 +2255,34 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         if (!open) return undefined
         function onKeyDown(event) {
-          if (event.key !== 'Escape') return
-          event.preventDefault()
-          event.stopPropagation()
-          close()
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            close()
+            return
+          }
+          if (event.key !== 'Tab') return
+          const root = overlayRef.current
+          if (!root) return
+          const items = getTabbableElements(root)
+          if (items.length === 0) {
+            event.preventDefault()
+            return
+          }
+          const active = document.activeElement
+          const index = items.indexOf(active)
+          const last = items.length - 1
+          if (event.shiftKey) {
+            if (index <= 0) {
+              event.preventDefault()
+              const target = items[focusWrapIndex(items.length, index, true)]
+              if (target && typeof target.focus === 'function') target.focus()
+            }
+          } else if (index === -1 || index === last) {
+            event.preventDefault()
+            const target = items[focusWrapIndex(items.length, index, false)]
+            if (target && typeof target.focus === 'function') target.focus()
+          }
         }
         document.addEventListener('keydown', onKeyDown, true)
         const previousOverflow = document.body.style.overflow
@@ -1350,6 +2298,7 @@ window.__ModuleLoader__.load({
         h(
           'div',
           {
+            ref: overlayRef,
             className: 'dsh-pc-overlay',
             hidden: !open,
             'aria-hidden': open ? undefined : 'true',
@@ -1431,7 +2380,7 @@ window.__ModuleLoader__.load({
         active = ''
       }
       if (!active && typeof navigator !== 'undefined') active = String(navigator.language || '')
-      return active.toLowerCase().startsWith('en') ? 'Plain speech check' : '人话体检'
+        return active.toLowerCase().startsWith('en') ? 'Plain speech' : '人话体检'
     }
 
     return {

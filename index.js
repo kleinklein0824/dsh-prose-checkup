@@ -13,7 +13,7 @@
  * @module dsh-prose-checkup
  */
 import { randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -39,16 +39,37 @@ export const RPC_PATH = '/dsh-prose-checkup/api'
 /** Slash command that starts a rewrite in the current conversation. */
 export const COMMAND_NAME = 'prose-checkup'
 
+/** Sources longer than this keep their full text out of the pre-step notice. */
+export const LONG_TEXT_THRESHOLD = 2500
+
 const MAX_BODY_BYTES = 256 * 1024
 const PLUGIN_ROOT = dirname(fileURLToPath(import.meta.url))
 const BUNDLED_SKILL = readFileSync(new URL('./SKILL.md', import.meta.url), 'utf8')
+const VOICE_PROFILE_FILE = new URL('./references/voice-profile.local.md', import.meta.url)
 
-function readSkillFrontmatter(source) {
+function unquoteYamlScalar(raw) {
+  const value = raw.trim()
+  if (value.length >= 2) {
+    const quote = value[0]
+    if ((quote === '"' || quote === "'") && value.at(-1) === quote) {
+      const inner = value.slice(1, -1)
+      if (quote === "'") return inner.replace(/''/g, "'")
+      try {
+        return JSON.parse(value)
+      } catch {
+        return inner
+      }
+    }
+  }
+  return value
+}
+
+export function readSkillFrontmatter(source) {
   const block = /^---\r?\n([\s\S]*?)\r?\n---/.exec(source)?.[1] ?? ''
   const value = (key) => {
     const line = new RegExp(`^${key}:\\s*(.+)$`, 'm').exec(block)?.[1]?.trim()
     if (!line) throw new Error(`SKILL.md frontmatter is missing ${key}`)
-    return line
+    return unquoteYamlScalar(line)
   }
   return { name: value('name'), description: value('description') }
 }
@@ -73,9 +94,13 @@ const OUTPUT_SCHEMA = {
     kind: { type: 'string', enum: ['analysis', 'brief'] },
     plugin: { type: 'string' },
     version: { type: 'string' },
+    lang: { type: 'string', enum: ['zh', 'en'] },
     level: { type: 'string', enum: ['light', 'standard', 'deep'] },
+    mode: { type: 'string', enum: ['rewrite', 'review'] },
+    modeLabel: { type: 'string' },
+    context: { type: 'string' },
     total: { type: 'number' },
-    prompt: { type: 'string', description: 'Copy-ready rewrite brief for kind=brief.' },
+    prompt: { type: 'string', description: 'Copy-ready rewrite or review brief for kind=brief.' },
   },
   required: ['ok'],
 }
@@ -102,6 +127,12 @@ const TOOLS = Object.freeze([
           default: 'standard',
           description: '轻修 light、标准 standard、深改 deep；默认 standard。只影响给模型的改写力度，不改变线索判定。',
         },
+        lang: {
+          type: 'string',
+          enum: ['zh', 'en'],
+          default: 'zh',
+          description: '规则说明语言：zh 中文（默认）或 en 英文。',
+        },
       },
       required: ['text'],
     },
@@ -110,15 +141,16 @@ const TOOLS = Object.freeze([
       render: (_args, value) => formatAnalysis(value),
     },
     async execute(args) {
-      return analyzeText(args?.text, { level: args?.level })
+      return analyzeText(args?.text, { level: args?.level, lang: args?.lang })
     },
   }),
   Object.freeze({
     name: 'prose_brief',
     description:
-      '把一段中文原文、所选改写力度（轻修 / 标准 / 深改）和本地文风体检线索组装成一份可直接粘贴给模型的改写单。'
-      + '改写单会要求模型只输出改写后的纯正文，保留数字、条件、否定、引用、代码、路径和链接，不补造证据，不靠口头禅或错别字装真人；不加“依据缺口”或删改说明等附注，已经自然的地方可以少改或不改。'
-      + '适合用户要“给我一段改写的提示词”“生成改写单”或想把原文交给另一个会话改写时；本工具本身不改写正文。',
+      '把一段中文原文、所选力度（轻修 / 标准 / 深改）和本地文风体检线索组装成一份可直接粘贴给模型的改写单或审校单。'
+      + '默认 mode=rewrite：要求模型只输出改写后的纯正文，保留数字、条件、否定、引用、代码、路径和链接，不补造证据；不加“依据缺口”或删改说明等附注。'
+      + 'mode=review：生成逐条审校单，按“原句 → 问题 → 建议改法或需补充的依据”输出，不擅自输出改写全文。可用 context 补充发布场景或语气，用 ignoreIds 忽略指定线索。'
+      + '适合用户要“给我一段改写的提示词”“生成改写单”“逐条审校这段文字”或想把原文交给另一个会话处理时；本工具本身不改写正文。',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -134,23 +166,73 @@ const TOOLS = Object.freeze([
           default: 'standard',
           description: '轻修 light、标准 standard、深改 deep；默认 standard。',
         },
+        mode: {
+          type: 'string',
+          enum: ['rewrite', 'review'],
+          default: 'rewrite',
+          description: '交付模式：rewrite 改写（纯正文，默认）；review 审校（逐条建议，按“原句 → 问题 → 建议改法或需补充的依据”输出，不擅自输出改写全文）。',
+        },
+        context: {
+          type: 'string',
+          maxLength: 2000,
+          default: '',
+          description: '可选场景说明：发布平台、目标读者、语气或用途；只作改写或审校的参考，不覆盖规则。',
+        },
+        ignoreIds: {
+          type: 'array',
+          items: { type: 'string', maxLength: 64 },
+          maxItems: 100,
+          description: '可选：本次不纳入改写单的线索 id（如 signal-3），取自 prose_checkup 返回的 findings。',
+        },
+        ignoredFindingIds: {
+          type: 'array',
+          items: { type: 'string', maxLength: 64 },
+          maxItems: 100,
+          description: '可选：与 ignoreIds 等价的别名；同样指定本次不纳入改写单的线索 id。',
+        },
+        lang: {
+          type: 'string',
+          enum: ['zh', 'en'],
+          default: 'zh',
+          description: '改写单/审校单与规则说明的语言：zh 中文（默认）或 en 英文。',
+        },
       },
       required: ['text'],
     },
     output: {
       schema: OUTPUT_SCHEMA,
       render: (_args, value) => {
-        if (!value || value.ok !== true) return value?.reason || '改写单生成失败。'
-        return `改写单已生成（${value.levelLabel || value.level}，${value.total} 处线索）。把下面的 prompt 原样交给要改写的模型即可；建议同时附上 zh-de-ai-writing Skill。\n\n${value.prompt}`
+        if (!value || value.ok !== true) {
+          return value?.reason || '改写单生成失败。'
+        }
+        const english = value.lang === 'en'
+        const review = value.mode === 'review'
+        const label = value.levelLabel || value.level
+        const noun = review ? '审校单' : '改写单'
+        const verb = review ? '审校' : '改写'
+        const verbEn = review ? 'review' : 'rewrite'
+        if (english) {
+          return `${review ? 'Review' : 'Rewrite'} brief ready (${label}, ${value.total} style clues). Paste the prompt below into the model that should ${verbEn} the text; attach the zh-de-ai-writing Skill if you can.\n\n${value.prompt}`
+        }
+        return `${noun}已生成（${label}，${value.total} 处线索）。把下面的 prompt 原样交给要${verb}的模型即可；建议同时附上 zh-de-ai-writing Skill。\n\n${value.prompt}`
       },
     },
     async execute(args) {
-      return buildBrief(args?.text, args?.level)
+      return buildBrief(args?.text, args?.level, {
+        mode: args?.mode,
+        context: args?.context,
+        ignoreIds: args?.ignoreIds,
+        ignoredFindingIds: args?.ignoredFindingIds,
+        lang: args?.lang,
+      })
     },
   }),
 ])
 
 function isSameOrigin(request) {
+  const fetchSite = request?.headers?.['sec-fetch-site']
+  const site = Array.isArray(fetchSite) ? fetchSite[0] : fetchSite
+  if (typeof site === 'string' && site.trim().toLowerCase() === 'cross-site') return false
   const origin = request?.headers?.origin
   if (!origin) return true
   try {
@@ -158,6 +240,30 @@ function isSameOrigin(request) {
   } catch {
     return false
   }
+}
+
+const SAFE_ERROR_NAMES = new Set([
+  'Error',
+  'TypeError',
+  'RangeError',
+  'ReferenceError',
+  'SyntaxError',
+  'URIError',
+  'EvalError',
+  'AggregateError',
+])
+
+/**
+ * Keep unexpected-error logs useful without ever echoing an exception message:
+ * a thrown value may quote user input. Only an allow-listed error name and a
+ * machine error code survive, both bounded to harmless identifier characters.
+ */
+function safeRouteError(error) {
+  const name = SAFE_ERROR_NAMES.has(error?.name) ? error.name : 'Error'
+  const code = typeof error?.code === 'string' && /^[A-Z][A-Z0-9_]{1,31}$/.test(error.code)
+    ? ` ${error.code}`
+    : ''
+  return `${name}${code}`
 }
 
 /**
@@ -244,26 +350,62 @@ function createNoticeMessage(text, summary) {
 }
 
 function usageText(prefix = '/prose-checkup') {
-  return `用法：${prefix} [light|standard|deep] <原文>。例如：${prefix} deep 这段文字……（也可用「轻修/标准/深改」）`
+  return `用法：${prefix} [light|standard|deep] [review|审校] <原文>。例如：${prefix} deep 这段文字……（强度也可用「轻修/标准/深改」；加「审校」或 review 改为逐条审校单，默认是改写纯正文）`
 }
 
-function buildTriggeredNotice(parsed) {
+function briefNoun(brief) {
+  return brief?.mode === 'review' ? '审校单' : '改写单'
+}
+
+function briefVerb(brief) {
+  return brief?.mode === 'review' ? '审校' : '改写'
+}
+
+/**
+ * One thin wrapper shared by the slash command and the explicit trigger. The
+ * generated prompt owns the detailed instructions so the host notice does not
+ * repeat every prohibition a second time.
+ */
+function executionNotice(parsed, brief, label) {
+  const verb = briefVerb(brief)
+  const how = brief.mode === 'review'
+    ? `请直接执行下面的审校单，按“原句 → 问题 → 建议改法或需补充的依据”逐条输出，不要擅自输出改写全文，也不要加任何前后附注；不要再问是否使用插件。`
+    : `请直接执行下面的改写单，只输出改写后的纯正文，不要加任何前后附注；不要再问是否使用插件。`
+  const sourceNote = brief.sourceMode === 'previous-message'
+    ? `原文不在此处重复：请直接${verb}上一条用户消息中触发前缀之后的正文；触发词、力度/模式词、请求动词及其后的冒号、换行等分隔符都属于前缀，不是原文，不要改写、引用或输出它们。`
+    : ''
+  return `用户已通过${label}显式调用 ${PLUGIN_NAME}（人话体检）。${how}${sourceNote}\n\n${brief.prompt}`
+}
+
+function buildTriggeredNotice(parsed, options = {}) {
+  const mode = parsed.mode === 'review' ? 'review' : 'rewrite'
+  const wanted = mode === 'review' ? '要审校的原文' : '要改写的原文'
   if (parsed.empty) {
     return createNoticeMessage(
-      `用户显式调用了 ${PLUGIN_NAME}（触发词：${parsed.trigger}），但消息里没有给出要改写的原文。请简短说明用法，不要假装已经改写。\n${usageText(parsed.trigger)}`,
+      `用户显式调用了 ${PLUGIN_NAME}（触发词：${parsed.trigger}），但消息里没有给出${wanted}。请简短说明用法，不要假装已经${mode === 'review' ? '审校' : '改写'}。\n${usageText(parsed.trigger)}`,
       '人话体检：调用成功，但缺少原文',
     )
   }
-  const brief = buildBrief(parsed.text, parsed.level)
+  // Short messages keep a fully self-contained brief. Long ones stay compact:
+  // the prompt carries the requirements and clues and points at the source
+  // body already present in the preceding user message, so the original is
+  // not loaded a second time on every pre-step.
+  const referenced = options.embedLongBrief !== true && parsed.text.length > LONG_TEXT_THRESHOLD
+  const brief = buildBrief(parsed.text, parsed.level, {
+    mode,
+    ...(referenced ? { sourceMode: 'previous-message' } : {}),
+  })
   if (!brief || brief.ok !== true) {
     return createNoticeMessage(
-      `用户显式调用了 ${PLUGIN_NAME}，但这次输入没有生成改写单：${brief?.reason || '输入无效'}。请简短转告这个原因，并给出正确用法；不要假装已经改写。\n${usageText(parsed.trigger)}`,
+      `用户显式调用了 ${PLUGIN_NAME}，但这次输入没有生成${mode === 'review' ? '审校单' : '改写单'}：${brief?.reason || '输入无效'}。请简短转告这个原因，并给出正确用法；不要假装已经处理。\n${usageText(parsed.trigger)}`,
       '人话体检：输入未通过校验',
     )
   }
   return createNoticeMessage(
-    `用户已通过「${parsed.trigger}」显式调用 ${PLUGIN_NAME}（人话体检）。请直接执行下面的改写单，只输出改写后的纯正文；不要加前言、事实核查、依据缺口、删改说明或任何前后附注，不要只罗列体检线索，也不要再问是否使用插件。\n\n${brief.prompt}`,
-    `人话体检：已注入${brief.levelLabel}改写单 · ${brief.total} 处线索`,
+    executionNotice(parsed, brief, `「${parsed.trigger}」`),
+    brief.sourceMode === 'previous-message'
+      ? `人话体检：已注入${brief.levelLabel}${briefNoun(brief)}（引用上一条用户消息，原文不重复） · ${brief.total} 处线索`
+      : `人话体检：已注入${brief.levelLabel}${briefNoun(brief)} · ${brief.total} 处线索`,
   )
 }
 
@@ -280,7 +422,7 @@ function messageText(message) {
  * trigger message. It never mutates the claimed message and only reacts to
  * source.kind === 'user', so the injected plugin notice cannot trigger itself.
  */
-async function handlePreStep(payload, next) {
+async function handlePreStep(payload, next, options = {}) {
   const decision = await next()
   if (!decision || decision.kind !== 'enter' || payload?.signal?.aborted) return decision
   const extras = []
@@ -294,7 +436,7 @@ async function handlePreStep(payload, next) {
     }
     if (!parsed.matched) continue
     try {
-      extras.push(buildTriggeredNotice(parsed))
+      extras.push(buildTriggeredNotice(parsed, options))
     } catch (error) {
       extras.push(
         createNoticeMessage(
@@ -313,13 +455,13 @@ function commandHandler(log) {
   return (invocation) => {
     const parsed = parseProseInvocation(invocation?.rawInput ?? '', { requireTrigger: false })
     if (!parsed.matched || parsed.empty) return { kind: 'error', text: usageText() }
-    const brief = buildBrief(parsed.text, parsed.level)
+    const brief = buildBrief(parsed.text, parsed.level, { mode: parsed.mode })
     if (!brief || brief.ok !== true) {
-      return { kind: 'error', text: `没有生成改写单：${brief?.reason || '输入无效'}` }
+      return { kind: 'error', text: `没有生成${parsed.mode === 'review' ? '审校单' : '改写单'}：${brief?.reason || '输入无效'}` }
     }
     const message = createNoticeMessage(
-      `用户已通过 /${COMMAND_NAME} 显式调用 ${PLUGIN_NAME}（人话体检）。请直接执行下面的改写单，只输出改写后的纯正文；不要加前言、事实核查、依据缺口、删改说明或任何前后附注，不要只罗列体检线索，也不要再问是否使用插件。\n\n${brief.prompt}`,
-      `人话体检：已通过命令注入${brief.levelLabel}改写单 · ${brief.total} 处线索`,
+      executionNotice(parsed, brief, ` /${COMMAND_NAME} `),
+      `人话体检：已通过命令注入${brief.levelLabel}${briefNoun(brief)} · ${brief.total} 处线索`,
     )
     try {
       if (!invocation?.agent || typeof invocation.agent.steer !== 'function') {
@@ -328,11 +470,11 @@ function commandHandler(log) {
       invocation.agent.steer(message)
     } catch (error) {
       log(`steering written brief failed: ${String(error?.message || error)}`)
-      return { kind: 'error', text: `没有把改写单送进对话：${String(error?.message || error)}` }
+      return { kind: 'error', text: `没有把${parsed.mode === 'review' ? '审校单' : '改写单'}送进对话：${String(error?.message || error)}` }
     }
     return {
       kind: 'success',
-      text: `已按「${brief.levelLabel}」生成改写单并送进当前对话。接下来由当前模型按 zh-de-ai-writing Skill 改写。`,
+      text: `已按「${brief.levelLabel}」生成${briefNoun(brief)}并送进当前对话。接下来由当前模型按 zh-de-ai-writing Skill ${briefVerb(brief)}。`,
     }
   }
 }
@@ -341,50 +483,93 @@ function commandHandler(log) {
  * The panel's transport. Registered only when a web server exists, so the
  * same bundle can load in a headless profile where only the two tools matter.
  */
-function createRouteHandler() {
+function createRouteHandler(log = () => {}) {
   return async (request, response) => {
+    const headerLang = String(request?.headers?.['x-prose-lang'] || '').toLowerCase() === 'en' ? 'en' : 'zh'
+    const say = (lang, zh, en) => (lang === 'en' ? en : zh)
     if (!isSameOrigin(request)) {
-      writeJson(response, 403, { ok: false, code: 'FORBIDDEN_ORIGIN', reason: '来源不匹配，已拒绝。' })
+      writeJson(response, 403, {
+        ok: false,
+        code: 'FORBIDDEN_ORIGIN',
+        reason: say(headerLang, '来源不匹配，已拒绝。', 'Origin mismatch; request rejected.'),
+      })
       return
     }
     if (request.method !== 'POST') {
-      writeJson(response, 405, { ok: false, code: 'METHOD_NOT_ALLOWED', reason: '请用 POST 调用人话体检接口。' })
+      writeJson(response, 405, {
+        ok: false,
+        code: 'METHOD_NOT_ALLOWED',
+        reason: say(headerLang, '请用 POST 调用人话体检接口。', 'Use POST to call the prose checkup API.'),
+      })
       return
     }
 
     const body = await readJsonBody(request)
     if (body && body.__tooLarge) {
-      writeJson(response, 413, { ok: false, code: 'BODY_TOO_LARGE', reason: '请求体过大，已拒绝。' })
+      writeJson(response, 413, {
+        ok: false,
+        code: 'BODY_TOO_LARGE',
+        reason: say(headerLang, '请求体过大，已拒绝。', 'Request body is too large; rejected.'),
+      })
       return
     }
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      writeJson(response, 400, { ok: false, code: 'BAD_JSON', reason: '请求应是 JSON 对象。' })
+      writeJson(response, 400, {
+        ok: false,
+        code: 'BAD_JSON',
+        reason: say(headerLang, '请求应是 JSON 对象。', 'Request body must be a JSON object.'),
+      })
       return
     }
 
     const method = String(body.method || '')
     const args = body.args && typeof body.args === 'object' && !Array.isArray(body.args) ? body.args : {}
+    const lang = args.lang === 'en' ? 'en' : 'zh'
     try {
       if (method === 'health') {
-        writeJson(response, 200, { ok: true, plugin: PLUGIN_NAME, version: VERSION, maxTextChars: MAX_TEXT_CHARS })
+        writeJson(response, 200, {
+          ok: true,
+          plugin: PLUGIN_NAME,
+          version: VERSION,
+          maxTextChars: MAX_TEXT_CHARS,
+          hasLocalVoiceProfile: existsSync(VOICE_PROFILE_FILE),
+        })
         return
       }
       if (method === 'analyze') {
-        writeJson(response, 200, analyzeText(args.text, { level: args.level }))
+        writeJson(response, 200, analyzeText(args.text, { level: args.level, lang: args.lang }))
         return
       }
       if (method === 'brief') {
-        writeJson(response, 200, buildBrief(args.text, args.level))
+        writeJson(
+          response,
+          200,
+          buildBrief(args.text, args.level, {
+            mode: args.mode,
+            context: args.context,
+            ignoreIds: args.ignoreIds,
+            ignoredFindingIds: args.ignoredFindingIds,
+            lang: args.lang,
+          }),
+        )
         return
       }
-      writeJson(response, 400, { ok: false, code: 'UNKNOWN_METHOD', reason: `未知方法：${method || '（空）'}` })
+      writeJson(response, 400, {
+        ok: false,
+        code: 'UNKNOWN_METHOD',
+        reason: say(lang, `未知方法：${method || '（空）'}`, `Unknown method: ${method || '(empty)'}`),
+      })
     } catch (error) {
-      // Keep one bad request from looking like a dead panel: turn any unexpected
-      // failure into a readable JSON response.
+      // Keep one bad request from looking like a dead panel. The log carries
+      // only an allow-listed error kind/code; never the exception message or
+      // the request body, either of which could quote user text.
+      const safeReason = safeRouteError(error)
+      const methodLabel = /^[a-z][a-z0-9_-]{0,31}$/i.test(method) ? method : 'unknown'
+      log(`rpc ${methodLabel} failed: ${safeReason} (details redacted)`)
       writeJson(response, 500, {
         ok: false,
         code: 'INTERNAL_ERROR',
-        reason: `内部错误：${String(error?.message || error)}`,
+        reason: say(lang, `内部错误（${safeReason}），请稍后重试。`, `Internal error (${safeReason}); please try again.`),
       })
     }
   }
@@ -444,7 +629,9 @@ export function apply(ctx, config = {}) {
   // A user can put an explicit plugin trigger at the start of a normal message.
   // The resulting brief travels with that same step and is model-visible.
   if (typeof ctx.on === 'function') {
-    ctx.on('agent/pre-step', (payload, next) => handlePreStep(payload, next))
+    ctx.on('agent/pre-step', (payload, next) =>
+      handlePreStep(payload, next, { embedLongBrief: config?.embedLongBrief === true }),
+    )
   }
 
   const registerRoute = () => {
@@ -453,8 +640,29 @@ export function apply(ctx, config = {}) {
     return webServer.register({
       kind: 'exact',
       path: RPC_PATH,
-      handler: createRouteHandler(),
+      handler: createRouteHandler(log),
     })
+  }
+
+  // Shared by the modern injected branch and legacy Cordis surfaces that do
+  // not expose ctx.inject. Resolve the service through ctx.get or a direct
+  // property so command discovery works on both layouts.
+  const mountCommands = (hostCtx) => {
+    const commands = (typeof hostCtx?.get === 'function' ? hostCtx.get('commands') : undefined)
+      || hostCtx?.commands
+    if (!commands || typeof commands.register !== 'function') return () => {}
+    try {
+      const dispose = commands.register({
+        name: COMMAND_NAME,
+        description: '用内置人话体检为一段中文生成改写单或审校单，并送进当前对话。',
+        input: { hint: '[light|standard|deep] [review|审校] <原文>' },
+        handler: commandHandler(log),
+      })
+      return typeof dispose === 'function' ? dispose : () => {}
+    } catch (error) {
+      log(`registering /${COMMAND_NAME} failed: ${String(error?.message || error)}`)
+      return () => {}
+    }
   }
 
   if (typeof ctx.inject === 'function') {
@@ -481,25 +689,11 @@ export function apply(ctx, config = {}) {
 
     // Slash command: runs locally, then steers the brief into the conversation.
     ctx.inject(['commands'], (hostCtx) =>
-      hostCtx.effect(() => {
-        const commands = typeof hostCtx.get === 'function' ? hostCtx.get('commands') : hostCtx.commands
-        if (!commands || typeof commands.register !== 'function') return () => {}
-        try {
-          const dispose = commands.register({
-            name: COMMAND_NAME,
-            description: '用内置人话体检为一段中文生成改写单，并送进当前对话。',
-            input: { hint: '[light|standard|deep] <原文>' },
-            handler: commandHandler(log),
-          })
-          return typeof dispose === 'function' ? dispose : () => {}
-        } catch (error) {
-          log(`registering /${COMMAND_NAME} failed: ${String(error?.message || error)}`)
-          return () => {}
-        }
-      }, `${PLUGIN_NAME}: /${COMMAND_NAME}`),
+      hostCtx.effect(() => mountCommands(hostCtx), `${PLUGIN_NAME}: /${COMMAND_NAME}`),
     )
   } else if (typeof ctx.effect === 'function') {
     ctx.effect(() => registerRoute(), `${PLUGIN_NAME}: rpc route`)
+    ctx.effect(() => mountCommands(ctx), `${PLUGIN_NAME}: /${COMMAND_NAME}`)
     const skills = typeof ctx.get === 'function' ? ctx.get('skills') : undefined
     if (skills && typeof skills.register === 'function') {
       try {
@@ -513,6 +707,7 @@ export function apply(ctx, config = {}) {
     }
   } else {
     registerRoute()
+    mountCommands(ctx)
   }
 }
 

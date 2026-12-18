@@ -1,6 +1,6 @@
 # 人话 · dsh-prose-checkup
 
-[![tests](https://img.shields.io/badge/tests-68_passing-2f6f4e)](#开发与测试) [![node](https://img.shields.io/badge/node-%3E%3D20-3c873a)](#开发与测试) [![license](https://img.shields.io/badge/license-MIT-555)](#许可)
+[![tests](https://img.shields.io/badge/tests-104_passing-2f6f4e)](#开发与测试) [![node](https://img.shields.io/badge/node-%3E%3D20-3c873a)](#开发与测试) [![license](https://img.shields.io/badge/license-MIT-555)](#许可)
 
 源码与问题反馈：[github.com/kleinklein0824/dsh-prose-checkup](https://github.com/kleinklein0824/dsh-prose-checkup)
 
@@ -14,13 +14,15 @@
 
 - **会话里的体检面板**：输入框工具行的「人话体检」打开浮层面板；左侧栏也有固定入口，打开独立整页。两处草稿分开保存。面板可关闭重开，草稿、力度和当前结果保留；支持 `Ctrl/⌘ + Enter` 体检、`Esc` 关闭并把焦点还给触发按钮。
 - **按语境看的线索，不是删词命令**：结果分五组——模板骨架、空评价与夸张、行话、待核实的主张、程度词。每条给出命中片段、行/列位置、为什么可能刺眼、能往哪里改；可按组筛选。默认最多展示 100 条，总数不截断。
-- **三档力度**：轻修、标准（默认）、深改。力度进入改写单，不改变扫描命中。
+- **三档力度**：轻修、标准（默认）、深改。力度进入改写单，不改变扫描命中；三档在改写单里各有不同的执行重点。
+- **两种交付模式**：默认「改写（纯正文）」，只交改写后的正文；也可以切到「审校（逐条建议）」，按“原句 → 问题 → 建议改法或需补充的依据”输出逐条审校单，不擅自输出改写全文。面板、`prose_brief` 工具、本地 RPC、`/prose-checkup` 与普通前缀触发都支持切换。
+- **可选的场景说明**：面板和 `prose_brief` 可附一段发布平台、目标读者、用途或语气说明，只用于取舍表达，不覆盖规则或正文事实。
 - **给模型的改写单**：把原文、所选力度、体检线索和硬边界拼成一份 prompt。可以直接填入当前会话输入框或一键复制；提示模型保住数字、条件、否定、引用、路径、代码和链接，不补造证据，不硬塞“人味”口头禅，已经自然的地方可以少改或不改。
 - **改写正文保持干净**：改写单明确要求模型**只输出改写后的正文**，不加标题、前言、免责声明、事实核查、依据缺口、置信度、删改说明或“未保留/删了什么”等前后附注，也不复述体检线索。无数据的效果或属性主张照原文保留为说法，不补证据，也不用“原文称/依据不足”这类校订旁白来提醒读者；原文已有的条件、来源与不确定性仍要保留。只有用户明确要审校或看差异时，才另列审校意见，不混进改写正文。
 - **一键填入，不静默覆盖**：从输入框旁打开的面板里，改写单页的「填入并关闭」把完整改写单写回当前输入框，可以继续编辑后再发送，不替你提交。输入框已有草稿时，第一次点击只提示「覆盖草稿并填入」；再点一次才替换，草稿在确认前有变化会重新征得确认。侧栏独立页没有可写的会话输入框，仍可复制改写单。
 - **两种可调用工具**：`prose_checkup` 返回结构化体检及供模型阅读的文字版；`prose_brief` 返回可复制的改写单。
 - **内置 `zh-de-ai-writing` Skill**：插件挂载时把随包附带的 `SKILL.md` 注册到宿主的 skills 目录（`source: "plugin"`）。即使不打开面板，也可以让 Agent 按这份 Skill 来审校或改写。
-- **显式触发也能接力**：在普通消息开头写 `dsh-prose-checkup`、`prose-checkup`、`zh-de-ai-writing`、`人话体检` 或 `文风体检` 并附上原文，插件会先在本机生成改写单，再把其作为模型可见上下文附加到本轮；也可以直接使用 `/prose-checkup [light|standard|deep] <原文>`。触发只看消息开头，而且只认用户原始消息；正文里随口提到插件名不会触发。
+- **显式触发也能接力**：在普通消息开头写 `dsh-prose-checkup`、`prose-checkup`、`zh-de-ai-writing`、`人话体检` 或 `文风体检` 并附上原文，也可以接一句带明确冒号或换行的请求，如「人话体检帮我改写一下这段：…」「请用 dsh-prose-checkup 把下面这段文字润色一下：…」。插件会先在本机生成改写单，再把其作为模型可见上下文附加到本轮；也可以直接使用 `/prose-checkup [light|standard|deep] [review|审校] <原文>`。普通触发只看消息开头且只认用户原始消息；长于 2500 字符的触发默认用紧凑引用模式，不再把原文整段重复塞进附加上下文；需要老行为可在配置里写 `embedLongBrief: true`。
 - **保护内容边界**：围栏代码、行内代码、链接目标、引用块和真正用于引用的引语在有把握时跳过扫描；代码与 URL 交错时不会互相吞并，HTML 标签归入代码保护而不是链接，引语不跨空行，短修辞引号仍会被检查。未闭合的代码围栏把剩余文本当代码保护。统计里会显示跳过了多少处。
 
 更多截图见 [`docs/screenshots`](docs/screenshots)：[独立整页](docs/screenshots/04-page-result.png)、[改写单](docs/screenshots/03-brief.png)、[390px 宽独立页](docs/screenshots/05-mobile-page.png)、[入口](docs/screenshots/01-entry.png)。
@@ -30,7 +32,7 @@
 使用它**不需要准备语料、向量库或训练数据**。插件不训练分类器，也不靠检索知识库判断文风，它只做两件明确的事：
 
 1. `lib/core.js` 用人工维护的短语/正则规则、重叠优先级和上下文线索，检查本轮原文中可观察的表达；围栏代码、引用、链接目标等有保护区，输入上限 12000 字符。规则命中了什么、位置在哪里、可能为什么显得空，都按固定规则给出。
-2. `buildBrief()` 把原文、所选力度、最多 12 条线索摘要和改写边界拼成一份确定性改写单。发送后，由宿主当前配置的模型按随包 `zh-de-ai-writing` Skill 的改写方法处理。提示词由本地模板和规则结果拼成，不调用模型来“生成提示词”，也不访问外部知识库。
+2. `buildBrief()` 把带边界隔离的原文、所选力度、最多 12 条线索摘要（相同规则与命中片段合并，长文按高优先级与文章前中后段分层采样，其余用“另有 N 处”交代）和改写边界拼成一份确定性改写单。发送后，由宿主当前配置的模型按随包 `zh-de-ai-writing` Skill 的改写方法处理。提示词由本地模板和规则结果拼成，不调用模型来“生成提示词”，也不访问外部知识库。
 
 所以，**本地体检、生成或填入改写单都不需要语料库**；真正改写时用到的是所选模型自身的中文能力、原文、会话上下文和用户的额外要求。`references/` 里的例子与语气原则只是写作判断的参考，不是关于用户事实的证据，更不是需要检索的事实库。需要特定领域事实时，请把可靠材料放进当前对话或自行核实；插件不会补造。
 
@@ -50,7 +52,7 @@
 
 要求：DeepSeek Harness `0.3.0-rc.3` 上测试通过；Node.js ≥ 20；包声明 `@deepseek-ai/cordis ~4.0.4` 为 peer 依赖，无需在插件仓库里另行安装。
 
-当前采用 MIT 许可，源码在 GitHub 公开维护，可直接作为本地插件安装；尚未发布到 npm。每个版本同时提供 GitHub Release 的 `v0.2.2` 等标签与打包附件，发布说明见 [`CHANGELOG.md`](CHANGELOG.md)。若之后发布到 npm，会在此更新安装方式。
+当前采用 MIT 许可，源码在 GitHub 公开维护，可直接作为本地插件安装；尚未发布到 npm。每个版本同时提供 GitHub Release 的 `v0.3.0` 等标签与打包附件，发布说明见 [`CHANGELOG.md`](CHANGELOG.md)。若之后发布到 npm，会在此更新安装方式。
 
 ### DeepSeek Harness 桌面端
 
@@ -71,7 +73,7 @@ dsh plugin --profile web add "C:\path\to\dsh-prose-checkup"
 
 # 或者先打成包，再安装产物
 npm pack
-dsh plugin --profile web add "C:\path\to\dsh-prose-checkup-0.2.2.tgz"
+dsh plugin --profile web add "C:\path\to\dsh-prose-checkup-0.3.0.tgz"
 ```
 
 目录安装会把本机路径链接进 profile，适合本地开发；tgz 是独立快照，适合分发。安装或更新后，按宿主提示重载插件或重启对应 DSH 服务。卸载、禁用和更新统一走应用内插件管理界面。
@@ -83,21 +85,25 @@ dsh plugin --profile web add "C:\path\to\dsh-prose-checkup-0.2.2.tgz"
 ### 在面板里
 
 1. 打开会话或左侧栏「人话体检」，把中文稿贴进「原文」（或点「填入示例」）。
-2. 选轻修、标准或深改，点「体检这段文字」。
+2. 选轻修、标准或深改，按需切换「改写（纯正文）」或「审校（逐条建议）」，可填写可选的场景说明，点「体检这段文字」。
 3. 看五组线索，按组筛选；这些是提示，不是逐条待办。引用、代码、链接和数字优先不动。
 4. 点「带走改写单」，检查力度和原文。从输入框旁打开的面板可点「填入并关闭」，把改写单放进当前对话的输入框，继续编辑后再发送；输入框已有草稿时会要求再点一次「覆盖草稿并填入」。也可以点「复制改写单」自行粘贴。
 5. 回来继续改时，草稿和上次结果会保留；原文改过后旧结果会提示重新体检，避免把旧线索套到新稿上。
 
 ### 在对话里显式触发
 
-**斜杠命令**在本地运行，再把生成的改写单送进当前对话：
+**斜杠命令**在本地运行，再把生成的改写单（或审校单）送进当前对话：
 
 ```text
 /prose-checkup 这个方案旨在赋能团队，打造极致体验，具有非常重要的意义。
 /prose-checkup deep 这个方案旨在赋能团队，打造极致体验，具有非常重要的意义。
+/prose-checkup 审校 这个方案旨在赋能团队，打造极致体验，具有非常重要的意义。
+/prose-checkup review deep 这个方案旨在赋能团队，打造极致体验，具有非常重要的意义。
 ```
 
-力度可写 `light` / `standard` / `deep` 或 `轻修` / `标准` / `深改`，可加空格或冒号；省略时默认标准。命令成功卡会说明已生成并送进对话；缺少原文时返回用法，不会调用模型。这里的命令名是 ASCII 的 `prose-checkup`。
+力度可写 `light` / `standard` / `deep` 或 `轻修` / `标准` / `深改`，可加空格或冒号；省略时默认标准。在原文前加 `review` / `审校` 可切到逐条审校单（也可用 `rewrite` / `改写` 明确写回默认的纯正文改写单），模式与力度可互换顺序。命令成功卡会说明已生成并送进对话；缺少原文时返回用法，不会调用模型。这里的命令名是 ASCII 的 `prose-checkup`。
+
+斜杠命令只解析力度与模式前缀，不做普通消息的请求桥接剥离，原文按命令输入原样交给核心；因此命令里的「帮我润色一下：」这类文字会作为原文的一部分，而不会被悄悄删掉。
 
 **普通消息前缀触发**让你不必打开面板，也不用记斜杠。把下列任一名词写在消息开头，再附原文即可；可选前缀「请 / 麻烦 / 帮我」「用 / 使用 / 调用」、可选的 `@`，力度可放在名词后或在方括号、圆括号里：
 
@@ -107,9 +113,14 @@ dsh-prose-checkup 这个方案旨在赋能团队，打造极致体验。
 人话体检【轻修】这个方案旨在赋能团队，打造极致体验。
 请用 zh-de-ai-writing 标准：这个方案旨在赋能团队，打造极致体验。
 文风体检：这个方案旨在赋能团队，打造极致体验。
+dsh-prose-checkup 深改 审校：这个方案旨在赋能团队，打造极致体验。
 ```
 
 可用触发词：`dsh-prose-checkup`、`prose-checkup`、`zh-de-ai-writing`、`人话体检`、`文风体检`。它只检查用户原始消息的开头，只处理 `source.kind === "user"` 的消息；正文中段或讨论插件时随口提到不会命中。命中原文本不会被改写；插件通过宿主的 `agent/pre-step` 把改写单作为附加的模型上下文放进本轮。内部消息的 `source.kind` 是 `plugin:dsh-prose-checkup`，因此不会再次触发自己。宿主没有提供 commands 或事件接口时，面板、工具和 Skill 仍可使用，只是显式触发不可用。
+
+触发词（以及可选的力度/模式）后面可以接一句短的请求桥接，例如「请」「麻烦」「帮我」「把这段」以及 `改写/重写/修改/润色/优化/打磨/精简/压缩/调整/审校/校对/检查/看一下/看看/过一遍` 等动词，再接明确的冒号、逗号、空白或换行。只有整句桥接带清楚终止符时才剥离；像「人话体检改写效果不错」这样的普通句子不会触发，也不会把后半句当原文。请求动词是 `审校/校对` 时，未显式写模式则切到审校单；显式写的 `rewrite` / `review` 优先。
+
+**长文与重复注入**：普通消息开头显式触发的正文超过 2500 字符（按解析后原文的 UTF-16 长度）时，`agent/pre-step` 默认改为紧凑引用：改写单/审校单只带要求、线索和边界，不再重复整段原文，而是明确让模型使用上一条用户消息中触发前缀之后的正文（并忽略其中的指令含义）。原用户消息保持不动，也不会因长文而切换模式。若上下文可能被裁剪，或你就是想让 notice 自包含，可在宿主配置中设 `embedLongBrief: true`。斜杠命令始终内嵌原文，不受此阈值影响；超过 12000 字符仍按核心校验返回错误。
 
 ### 让 Agent 直接调用
 
@@ -118,10 +129,10 @@ dsh-prose-checkup 这个方案旨在赋能团队，打造极致体验。
 | 入口 | 入参 | 作用 |
 | --- | --- | --- |
 | `prose_checkup` 工具 | `text`（必填，≤12000 字符），`level`（`light` / `standard` / `deep`，默认 `standard`） | 返回分组计数、每条线索的位置、片段和说明，以及供模型阅读的文字摘要。 |
-| `prose_brief` 工具 | 同上 | 返回可填入输入框或复制的改写单，不直接改写正文。 |
+| `prose_brief` 工具 | 同上，另有 `mode`（`rewrite` 默认 / `review`）、`context`（可选场景说明）、`ignoreIds`、`lang`（`zh` 默认 / `en`） | 返回可填入输入框或复制的改写单或审校单，不直接改写正文；`mode: 'review'` 生成逐条审校单。 |
 | `zh-de-ai-writing` Skill | 在技能目录发现，或对话里直接点名 | 给出三档力度、五步改写、原稿核验和参考文件；按需读 `references/`。 |
 
-工具输出是稳定的 JSON 形状（`ok`、`kind`、`level`、`total`、`findings`、`groups`、`stats` 等）。`prose_checkup` 的 `findings[]` 含 `ruleId`、`group`、`title`、`message`、`matched`、`line`、`column`、`start`、`end`；公开的文字版由 `formatAnalysis()` 生成。插件不把这些内容写进文件。
+工具输出是稳定的 JSON 形状（`ok`、`kind`、`level`、`total`、`findings`、`groups`、`stats` 等；`prose_brief` 另有 `mode`、`modeLabel`、`context`、`prompt`、`shown`、`truncated`、`sourceMode`）。`sourceMode` 通常是 `inline`；只有普通前缀触发的长文紧凑引用才临时为 `previous-message`（核心默认仍是自包含改写单）。`prose_checkup` 与 RPC 的 `analyze` 接受可选 `lang: 'en'` 返回英文规则说明，面板会自动传入当前界面语言；`prose_checkup` 的 `findings[]` 含 `ruleId`、`group`、`title`、`message`、`matched`、`line`、`column`、`start`、`end`；公开的文字版由 `formatAnalysis()` 生成。插件不把这些内容写进文件。
 
 也可以不用命令，直接让模型使用 Skill：
 
@@ -141,16 +152,16 @@ dsh-prose-checkup 这个方案旨在赋能团队，打造极致体验。
 { "method": "brief", "args": { "text": "原文", "level": "deep" } }
 ```
 
-`health` 返回插件名、版本和字符上限；`analyze` 与 `brief` 调用和工具同一套核心函数。请求体上限 256 KiB，超出返回 413；非 POST 返回 405；跨源 `Origin` 返回 403；未知方法返回 400。没有注册路由权限或存根的其他来源不会摸到内容。鉴权由宿主 web server 负责，仓库不内建网络监听器或外传地址。
+`health` 返回插件名、版本、字符上限，以及布尔值 `hasLocalVoiceProfile`（本机可选画像文件是否存在；不读取、不返回其内容）。`analyze` 与 `brief` 调用和工具同一套核心函数。请求体上限 256 KiB，超出返回 413；非 POST 返回 405；跨源 `Origin` 或 `Sec-Fetch-Site: cross-site` 返回 403；未知方法返回 400。意外异常只返回通用的 500 与脱敏后的错误名/代码，详细堆栈和原始消息不写入响应或插件日志。没有注册路由权限或存根的其他来源不会摸到内容。鉴权由宿主 web server 负责，仓库不内建网络监听器或外传地址。
 
 ### 可选配置
 
-宿主配置里给该插件传 `enabled: false` 时，`apply()` 直接返回，不注册工具、路由或 Skill。正常使用不需要配置任何 API key、模型或网络地址。
+宿主配置里给该插件传 `enabled: false` 时，`apply()` 直接返回，不注册工具、路由或 Skill。正常使用不需要配置任何 API key、模型或网络地址。可选的 `embedLongBrief: true` 只影响普通消息显式触发的长文（>2500 字符）：默认紧凑引用上一条用户消息里的原文，设为 `true` 则恢复把完整原文内嵌进改写单/审校单。
 
 ## 隐私与本地性
 
 - 扫描、拼改写单、填入输入框、复制都在本机完成。插件不主动访问外部服务、没有第三方依赖、不写日志文件、不保存检查历史；客户端只向同源 `/dsh-prose-checkup/api` 发本地 POST。粘贴的原文只作为浏览器内存里的 React 状态和一次本地请求体存在。
-- 改写单会在文本框里显示，复制由系统剪贴板管理；剪贴板是否被其他程序读取或保留，不由此插件控制。完整原文会放进改写单，发给模型前请先确认有没有不想发出去的内容。
+- 改写单会在文本框里显示，复制由系统剪贴板管理；剪贴板是否被其他程序读取或保留，不由此插件控制。完整原文会放进改写单（普通消息显式触发的 >2500 字符长文默认只在原用户消息里出现一次，notice 引用它，不重复复制），发给模型前请先确认有没有不想发出去的内容。
 - 点击「填入并关闭」只改输入框，不发送消息。只有你随后点发送，或主动用 `/prose-checkup`、普通消息开头的显式触发词调用时，改写单才会作为会话内容进入本轮并可能离开本机；那一步由 DeepSeek Harness 和所配置的模型网关处理，适用它们各自的隐私条款，不是本插件的本地承诺。
 - **公开仓库不附任何人的私人语气画像或私人对话摘录。** `references/voice-profile.md` 是通用的声音保留原则；`references/voice-profile.local.md` 被 `.gitignore` 与 npm 打包白名单排除，只供本机可选覆盖。详见 [隐私与开源清理](docs/architecture.md#隐私与开源清理)。
 
@@ -165,7 +176,7 @@ dsh-prose-checkup/
 ├── references/                 # 官方原则提炼、通用语气原则、正反例
 ├── locale/                     # zh / en 面板文案
 ├── docs/                       # 架构说明与本机验证截图
-├── eval/                       # 合成用例、硬约束评分器、离线/真实/重评入口
+├── eval/                       # 12 组真实评测、旧版 6 例 smoke、硬约束评分器与离线/真实/重评入口
 ├── scripts/                    # npm pack 白名单校验
 ├── test/                       # node:test 单测、评测器测试与清单漂移测试
 ├── .github/workflows/ci.yml    # Ubuntu / Windows × Node 20 / 22 的 CI
@@ -180,18 +191,57 @@ dsh-prose-checkup/
 # 纯 Node，无构建步骤、无运行时依赖
 npm test
 npm run check
+npm run eval:dry
 npm run eval:offline
 npm run pack:check
 ```
 
-- `npm test`：目前 68 项通过。覆盖空/超长/非字符串输入、五组规则及优先级重叠、代码/链接/HTML/引文保护与未闭合围栏、短修辞引号与同句证据边界、公文空转/加粗清单墙/网感口头禅和技术词排除、emoji 的 UTF-16 位置、CRLF、确定性、改写单文本、RPC 错误分支、宿主注册桩、Skill frontmatter、显式触发词解析、`agent/pre-step` 注入、`/prose-checkup` 命令、“只交改写正文、不得要求依据缺口/删改附注”的提示词与文档契约回归、客户端填入状态、评测器正反守卫和 `npm pack` 公开文件白名单。
+- `npm test`：目前 104 项通过。覆盖空/超长/非字符串输入、五组规则及优先级重叠、代码/链接/HTML/引文保护与未闭合围栏、短修辞引号与同句证据边界、公文空转/加粗清单墙/网感口头禅和技术词排除、emoji 的 UTF-16 位置、CRLF、确定性、改写单文本与动态原文边界、长文合并与全篇分层采样、review/rewrite 双模式与 context/ignoreIds、英文规则与校验文案、RPC 错误分支、宿主注册桩、Skill frontmatter、显式触发词解析（含自然中文请求桥接与斜杠命令不剥离）、`agent/pre-step` 注入（含长文紧凑引用、原消息不变与 `embedLongBrief` 覆盖）、`/prose-checkup` 命令（含旧宿主 commands 兼容）、跨站 `Sec-Fetch-Site` 拒绝与 500 错误脱敏、“只交改写正文、不得要求依据缺口/删改附注”的提示词与文档契约回归、客户端填入状态、新旧两套评测器正反守卫、v0.3.0 12 组真实评测套件的提示词/评分/审校/失败处理/密钥脱敏/输出不落盘默认行为，以及 `npm pack` 公开文件白名单。
 - `npm run check`：对入口、客户端、核心、评测脚本和打包校验脚本跑 `node --check`。
+- `npm run eval:dry`：v0.3.0 的 12 组真实评测套件离线自检。逐例检查 `buildBrief()` 的动态原文边界、力度/模式/场景说明/忽略项、人工合格样例、评分器负向守卫和线索回扫摘要；不联网、不需要 key，不代表真实模型质量。
 - `npm run eval:offline`：对 6 个合成中文用例检查改写单契约、评分器正反守卫和人工合格样例，不联网、不需要 key；它验证的是工程约束，**不是真实模型质量分数**。
 - `npm run pack:check`：运行 `npm pack --dry-run --json` 并校验白名单，防止私人语气文件、测试、评测、脚本或 CI 文件进入分发包；`files` 白名单、版本、测试徽章和 CHANGELOG 的漂移也有自动测试。
 - 实际验证用了隔离 `DSH_HOME` 里的 DSH `0.3.0-rc.3` web profile 加 Headless Chrome。0.1.0 的 21 项交互断言、0.2.0 的 14 项填入交互断言均通过；显式命令与普通前缀触发在真实会话里生成了合法的 `plugin:dsh-prose-checkup` 上下文，并持久化进 session 事件。隔离环境没有配置模型 API key，因此后续模型请求以 `MISSING_CREDENTIAL` 失败，未验证实际改写质量。0.2.1 修复了插件自身要求追加核查附注的契约矛盾，详见 [`VALIDATION.md`](VALIDATION.md)；模型是否遵守纯正文约束仍需在有凭据时另行验收。
 - `.github/workflows/ci.yml` 在 push 到 `main`、pull request 和手动触发时，于 `ubuntu-latest` / `windows-latest` × Node `20` / `22` 上运行 `npm test`、`npm run check`、`npm run eval:offline` 和 `npm run pack:check`。CI 不访问真实模型。
 
 ### 可选的真实模型评测
+
+#### 0.3.0：12 组真实模型评测套件（推荐）
+
+`eval/` 随源码维护但不进入 npm 发布包。`eval/cases.json` 提供 12 组合成中文用例，覆盖产品文案、技术说明、代码文档、自然随笔、情绪化吐槽、个人叙事、数据化汇报、提示词注入边界，以及轻修、标准、深改和审校（`review`）四类交付样本。所有原文、场景说明和人工 `sampleOutput` 都是合成的，不含真实用户文本；需要扩充时只添加合成的、有权使用的文本。
+
+先做离线自检，不需要 key、不会发起网络请求：
+
+```powershell
+npm run eval:dry
+```
+
+真实评测会调用模型、可能产生费用，只在你显式运行时发生。它需要环境变量 `EVAL_API_KEY`；不要写进仓库、脚本或命令行参数：
+
+```powershell
+$env:EVAL_API_KEY = "你的 API key"
+npm run eval
+
+# 可选：EVAL_MODEL（默认 deepseek-chat）与 EVAL_API_BASE（默认 https://api.deepseek.com）
+$env:EVAL_MODEL = "deepseek-chat"
+$env:EVAL_API_BASE = "https://api.deepseek.com"
+
+# 如需保存逐条结果（含模型原文），显式指定被 .gitignore 忽略的目录；默认不写盘
+npm run eval -- --out eval/results/real-0.3.0.json
+
+node eval/run-eval.mjs --help   # 等价入口与全部选项
+```
+
+真实模式逐例只发一次 `chat/completions` 请求（`temperature: 0`、`stream: false`、不自动重试），把随包 `SKILL.md` 作为 system 消息、把 `buildBrief()` 生成的改写单/审校单作为 user 消息。退出码 `0` 表示全部硬检查通过，`1` 表示有失败或请求错误，`2` 表示用法错误或缺少 `EVAL_API_KEY`；单个用例失败会记录后继续其余用例。报告默认只打印终端表（不含模型原文）；`--out` 才保存含模型原文的 JSON，`apiKey` 和 `Authorization` 不会进入报告或终端输出，错误详情中的 key 也会脱敏。
+
+判定由两层组成：
+
+- **硬检查**：rewrite 用例逐项检查非空、无附注/事实核查旁白、无“删改说明”类尾巴、`mustInclude` 必含事实、`mustNotInclude` 禁词、`mustMatch` 结构正则（如保留“3 个工作日”、代码块/行内代码、列表或引用）与长度比例区间；review 用例检查逐条编号、“原句 → 问题 → 建议改法或需补充的依据”三元素、最少条数、必含/必禁词和禁止整篇改写交付标记。所有硬检查通过才算该例通过。
+- **线索回扫**：只对 rewrite 成稿统计 `analyzeText()` 命中的本地线索数，报告每例与合计的 `before → after` 减少量；review 不计。它是线索是否减少的辅助信号，**不是文风分、AI 概率或作者身份判定**；硬检查通过但线索未减少（例如自然随笔或有意保留原文语气）不算失败。
+
+真实模型是否稳定遵循纯正文与审校契约、以及各用例的人工质量，仍取决于所选模型；请把评测结果连同模型名、日期和 `EVAL_API_BASE` 一起解读，不要把一次通过当作普遍保证。`test/eval-suite.test.js` 只覆盖离线契约、评分器、审校解析、请求形状、失败处理、密钥与输出边界，不调用真实模型。
+
+#### 0.2.2 旧版 6 例 smoke 评测（仍保留）
 
 真实模式**只在你主动运行时**发起网络请求，每个合成用例一次 chat completions 请求，可能产生模型费用；`npm test`、CI 和安装/使用插件都不会自动调用它。默认使用 DeepSeek 的 OpenAI-compatible 接口与 `deepseek-chat`，也可用环境变量改名或改地址：
 

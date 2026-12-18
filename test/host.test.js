@@ -1,10 +1,12 @@
 import test, { after, before } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
+import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 
-import { apply, inject, name, RPC_PATH } from '../index.js'
+import { apply, inject, name, readSkillFrontmatter, RPC_PATH } from '../index.js'
 import { MAX_TEXT_CHARS, VERSION } from '../lib/core.js'
 
 function createHost() {
@@ -110,6 +112,25 @@ test('apply registers the bundled skill with its own frontmatter', () => {
   })
 })
 
+test('bundled frontmatter reading unquotes paired YAML scalars and leaves prose untouched', () => {
+  const quoted = readSkillFrontmatter([
+    '---',
+    'name: "quoted-name"',
+    "description: 'It''s a \"test\" with: a colon'",
+    '---',
+    'Body',
+  ].join('\n'))
+  assert.deepEqual(quoted, { name: 'quoted-name', description: 'It\'s a "test" with: a colon' })
+
+  const escaped = readSkillFrontmatter('---\nname: \'single\'\ndescription: "line \\"quoted\\" ok"\n---')
+  assert.equal(escaped.name, 'single')
+  assert.equal(escaped.description, 'line "quoted" ok')
+
+  const unpaired = readSkillFrontmatter('---\nname: plain\ndescription: 普通 "未配对\n---')
+  assert.deepEqual(unpaired, { name: 'plain', description: '普通 "未配对' })
+  assert.throws(() => readSkillFrontmatter('---\nname: x\n---'), /missing description/)
+})
+
 test('tools declare the text limit and execute the same core', async () => {
   const [checkup, brief] = host.state.tools
   for (const tool of [checkup, brief]) {
@@ -153,10 +174,16 @@ test('route health is POST-only, JSON, no-store and same-origin checked', async 
   assert.equal(health.status, 200)
   assert.match(health.headers.get('content-type'), /^application\/json/)
   assert.equal(health.headers.get('cache-control'), 'no-store')
-  assert.deepEqual(await health.json(), {
+  const { hasLocalVoiceProfile, ...healthRest } = await health.json()
+  assert.equal(typeof hasLocalVoiceProfile, 'boolean')
+  assert.equal(
+    hasLocalVoiceProfile,
+    existsSync(new URL('../references/voice-profile.local.md', import.meta.url)),
+  )
+  assert.deepEqual(healthRest, {
     ok: true,
     plugin: 'dsh-prose-checkup',
-        version: VERSION,
+    version: VERSION,
     maxTextChars: MAX_TEXT_CHARS,
   })
 
@@ -173,12 +200,92 @@ test('route health is POST-only, JSON, no-store and same-origin checked', async 
   assert.equal(crossOrigin.status, 403)
   assert.equal((await crossOrigin.json()).code, 'FORBIDDEN_ORIGIN')
 
+  const crossSite = await fetch(originalUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'sec-fetch-site': 'cross-site' },
+    body: JSON.stringify({ method: 'health' }),
+  })
+  assert.equal(crossSite.status, 403)
+  assert.equal((await crossSite.json()).code, 'FORBIDDEN_ORIGIN')
+
+  const crossSiteWithOrigin = await fetch(originalUrl, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'sec-fetch-site': 'cross-site',
+      origin: baseUrl,
+    },
+    body: JSON.stringify({ method: 'health' }),
+  })
+  assert.equal(crossSiteWithOrigin.status, 403)
+  assert.equal((await crossSiteWithOrigin.json()).code, 'FORBIDDEN_ORIGIN')
+
   const sameOrigin = await fetch(originalUrl, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', origin: baseUrl },
+    headers: {
+      'content-type': 'application/json',
+      origin: baseUrl,
+      'sec-fetch-site': 'same-origin',
+    },
     body: JSON.stringify({ method: 'health' }),
   })
   assert.equal(sameOrigin.status, 200)
+
+  const directNavigation = await fetch(originalUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'sec-fetch-site': 'none' },
+    body: JSON.stringify({ method: 'health' }),
+  })
+  assert.equal(directNavigation.status, 200)
+})
+
+test('route redacts unexpected exception details from logs and responses', async () => {
+  const logs = []
+  const secureHost = createHost()
+  secureHost.ctx.logger = Object.assign(
+    (scope) => ({ warn(message) { logs.push({ scope, message }) } }),
+    { warn() {} },
+  )
+  apply(secureHost.ctx, {})
+  const handler = secureHost.state.routes[0].handler
+  const secret = 'SECRET_SOURCE 值得注意的是，原始正文'
+  const request = Readable.from([Buffer.from(JSON.stringify({ method: 'health' }))])
+  request.method = 'POST'
+  request.url = RPC_PATH
+  request.headers = { host: '127.0.0.1:9876', 'content-type': 'application/json' }
+
+  let writes = 0
+  let statusCode
+  let payload = ''
+  const response = {
+    writeHead(status) {
+      writes += 1
+      if (writes === 1) {
+        const error = new Error(`socket failed while sending ${secret}`)
+        error.name = 'SecretExceptionName'
+        error.code = 'ERR_PIPE'
+        throw error
+      }
+      statusCode = status
+    },
+    end(body) {
+      payload = String(body)
+    },
+  }
+  await handler(request, response)
+
+  assert.equal(writes, 2)
+  assert.equal(statusCode, 500)
+  const parsed = JSON.parse(payload)
+  assert.equal(parsed.ok, false)
+  assert.equal(parsed.code, 'INTERNAL_ERROR')
+  assert.equal(parsed.reason, '内部错误（Error ERR_PIPE），请稍后重试。')
+  assert.equal(JSON.stringify(parsed).includes(secret), false)
+  assert.equal(JSON.stringify(parsed).includes('SecretExceptionName'), false)
+  assert.equal(logs.length, 1)
+  assert.equal(logs[0].scope, 'dsh-prose-checkup')
+  assert.equal(logs[0].message, 'rpc health failed: Error ERR_PIPE (details redacted)')
+  assert.equal(logs[0].message.includes(secret), false)
 })
 
 test('route rejects bad JSON, unknown methods and reports validation failures', async () => {
@@ -224,7 +331,45 @@ test('route serves analyze and brief payloads', async () => {
   assert.equal(brief.ok, true)
   assert.equal(brief.kind, 'brief')
   assert.match(brief.prompt, /改写力度：轻修/)
-  assert.ok(brief.prompt.endsWith(text))
+  assert.ok(brief.prompt.endsWith(`<source_text>\n${text}\n</source_text>`))
+})
+
+test('route forwards ignored clue ids, context, mode and language to briefs', async () => {
+  const text = '值得注意的是，这款工具能够全面提升写作效率。'
+  const analyzed = await (await rpc('analyze', { text })).json()
+  assert.ok(analyzed.ok)
+  assert.ok(analyzed.findings.length >= 2)
+  const ignored = analyzed.findings[0]
+
+  const response = await rpc('brief', {
+    text,
+    level: 'standard',
+    mode: 'review',
+    lang: 'en',
+    context: '  For a release note.  ',
+    ignoreIds: [ignored.id],
+  })
+  assert.equal(response.status, 200)
+  const brief = await response.json()
+  assert.equal(brief.ok, true)
+  assert.equal(brief.kind, 'brief')
+  assert.equal(brief.mode, 'review')
+  assert.equal(brief.lang, 'en')
+  assert.equal(brief.context, 'For a release note.')
+  assert.equal(brief.total, analyzed.total - 1)
+  assert.ok(!brief.findings.some((finding) => finding.id === ignored.id))
+  assert.match(brief.prompt, /Review the Chinese passage/)
+  assert.match(brief.prompt, /For a release note\./)
+  assert.ok(brief.prompt.endsWith(`<source_text>\n${text}\n</source_text>`))
+
+  const second = analyzed.findings[1]
+  const alias = await (
+    await rpc('brief', { text, level: 'standard', ignoredFindingIds: [second.id] })
+  ).json()
+  assert.equal(alias.ok, true)
+  assert.equal(alias.total, analyzed.total - 1)
+  assert.ok(!alias.findings.some((finding) => finding.id === second.id))
+  assert.equal(alias.mode, 'rewrite')
 })
 
 test('oversized bodies get a clean 413 rather than a torn connection', async () => {

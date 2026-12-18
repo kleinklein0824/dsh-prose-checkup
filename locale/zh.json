@@ -20,10 +20,19 @@
     "label": "原文",
     "placeholder": "把中文稿子贴在这里…（代码、链接和引号内的引用会跳过）",
     "charCount": "{n} / {max}",
+    "editTab": "编辑",
+    "previewTab": "高亮预览",
+    "previewLabel": "原文高亮预览",
+    "previewHint": "点击高亮片段可定位到下方线索；点击线索卡可回到编辑并选中原文。",
+    "viewLabel": "原文视图",
     "sample": "填入示例",
     "clear": "清空",
     "shortcut": "Ctrl / ⌘ + Enter 体检",
-    "required": "先写点或贴点中文，再来体检。"
+    "required": "先写点或贴点中文，再来体检。",
+    "loadDraft": "带入输入框草稿",
+    "confirmDraft": "确认替换原文",
+    "draftConfirm": "原文区已有内容，再点一次会替换当前原文并重置体检结果。",
+    "overLimit": "已超出 {over} 字（当前 {n} / {max} 字）。请删减，或分成两段分别体检。"
   },
   "level": {
     "label": "改写力度",
@@ -34,14 +43,28 @@
     "standardHint": "删模板和空评价，重写机械句。",
     "deepHint": "可重搭结构，细节与边界一个都不能丢。"
   },
+  "mode": {
+    "label": "交付形态",
+    "rewrite": "改写（纯正文）",
+    "review": "审校（逐条建议）",
+    "rewriteHint": "只交付改写后的正文，不加附注。",
+    "reviewHint": "按“原句 → 问题 → 建议改法或需补充的依据”逐条给建议，不擅自输出改写全文。"
+  },
+  "context": {
+    "label": "场景说明（可选）",
+    "placeholder": "例如：发在小红书，读者是刚入门的运营；想保留一点克制的口语感。",
+    "hint": "只作语气与取舍参考，不覆盖事实和规则。"
+  },
   "action": {
     "check": "体检这段文字",
     "recheck": "重新体检",
     "checking": "正在体检…",
     "brief": "带走改写单",
+    "briefReview": "带走审校单",
     "briefing": "正在生成…",
     "back": "返回体检",
     "copy": "复制改写单",
+    "copyReview": "复制审校单",
     "copyAgain": "再复制一次",
     "fill": "填入输入框",
     "fillAndClose": "填入并关闭",
@@ -57,7 +80,12 @@
     "filterAll": "全部",
     "protected": "已跳过 {code} 段代码、{links} 个链接、{quotes} 处引用",
     "truncated": "只显示前 {shown} 处，共 {total} 处。",
-    "emptyGroup": "这一类没有命中。"
+    "emptyGroup": "这一类没有命中。",
+    "truncatedGroup": "该类命中位于前 {shown} 条之后，当前未展开。",
+    "dismiss": "忽略",
+    "restore": "恢复",
+    "dismissAria": "忽略这条线索：{matched}",
+    "restoreAria": "恢复这条线索：{matched}"
   },
   "group": {
     "template": "模板骨架",
@@ -67,12 +95,15 @@
     "evidence": "待核实的主张"
   },
   "finding": {
-    "line": "第 {line} 行 · 第 {col} 列"
+    "line": "第 {line} 行 · 第 {col} 列",
+    "markAria": "第 {line} 行，{group}：{matched}。点击定位下方线索卡。"
   },
   "brief": {
     "heading": "给 DeepSeek 的改写单",
+    "headingReview": "给 DeepSeek 的审校单",
     "intro": "它会带上这份体检、力度和原文。发出去之前，你可以先看一眼。",
     "warning": "原样保留：数字、条件、否定、引用、代码和链接。原文没有的数据，不补。",
+    "warningReview": "审校单只列问题与建议改法或需补充的依据；不擅自改写全文，也不补造原文没有的证据。",
     "copied": "已复制。回到会话输入框，粘贴并发给 DeepSeek。",
     "copyFallback": "浏览器没让写剪贴板。已选中全文，请按 Ctrl+C / ⌘C。",
     "copyFail": "复制失败，请手动选中文本复制。",
@@ -81,7 +112,16 @@
     "filled": "已填入当前对话的输入框。可以继续编辑，再发送。",
     "fillConfirm": "输入框里已有草稿。再点一次「覆盖草稿并填入」会替换它。",
     "fillUnavailable": "当前没有可用的对话输入框。请从输入框旁打开「人话体检」，或先复制改写单。",
-    "fillFail": "没能写入输入框，请先复制改写单。"
+    "fillUnavailableReview": "当前没有可用的对话输入框。请从输入框旁打开「人话体检」，或先复制审校单。",
+    "fillFail": "没能写入输入框，请先复制改写单。",
+    "fillFailReview": "没能写入输入框，请先复制审校单。",
+    "contextLabel": "补充语境（如：发给客户的邮件 / 技术文档）",
+    "contextPlaceholder": "可选：用途、读者、语气或发布平台",
+    "controlsHint": "调整力度或补充语境后，可在本页刷新。",
+    "dirty": "设置已更改，刷新后更新当前单子。",
+    "refresh": "刷新改写单",
+    "refreshReview": "刷新审校单",
+    "refreshing": "正在刷新…"
   },
   "common": {
     "error": "出了点问题",

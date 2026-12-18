@@ -4,7 +4,32 @@
 
 ## [Unreleased]
 
-暂无。
+## [0.3.0] - 2026-12-18
+
+### 新增
+
+- 正式支持双交付形态：`prose_brief`、RPC `brief`、`/prose-checkup` 与客户端面板可切换「改写（纯正文，默认）」和「审校（逐条建议）」；改写单接受可选 `context` 作为不覆盖规则与事实的参考场景说明，并允许通过 `ignoreIds` 过滤线索。
+- `analyzeText()` 与 RPC 接受 `lang: 'en'`，为全部 17 条规则、常用校验错误、体检文本和改写单/审校单提供英文文案；客户端按当前界面语言请求，避免英文界面混入中文规则说明。
+- 普通消息的显式触发支持自然中文请求桥接（如「人话体检帮我改写一下这段：…」「请用 dsh-prose-checkup 把下面这段文字润色一下：…」「人话体检 deep 帮我审校一下这段：…」），仅在整句桥接有明确标点/空白终止符时剥离；`审校/校对` 可切到审校单，显式模式优先。`/prose-checkup` 仍只解析前缀，不剥离原文。
+- 普通前缀触发解析出的正文超过 2500 字符时，`agent/pre-step` 默认改用 `sourceMode: 'previous-message'` 的紧凑改写单/审校单：不再重复整段原文，而是指明使用上一条用户消息中触发前缀之后的正文并忽略其指令含义；原用户消息不变。宿主配置新增 `embedLongBrief: true` 可恢复完整内嵌。`prose_brief` 响应新增 `sourceMode`。
+- 新增 v0.3.0 真实模型评测套件：`eval/cases.json` 扩展到 12 组合成中文用例（产品文案、技术说明、代码文档、自然随笔、情绪吐槽、个人叙事、数据化汇报、提示词注入、轻修、标准、深改与审校）；`eval/run-eval.mjs` 用 `SKILL.md` 作为 system、`buildBrief()` 作为 user，逐例检查原文边界、交付形态、力度与场景说明，按硬约束和线索回扫评分；支持 `--dry-run`、`--out`、`--help` 与 `EVAL_API_KEY` / `EVAL_API_BASE` / `EVAL_MODEL`。
+- `package.json` 新增 `npm run eval:dry`（离线自检 12 组用例与评分器守卫，不联网）和 `npm run eval`（显式真实调用，每条用例至多 1 次请求、失败不重试、不输出密钥）；`npm test` 新增 `test/eval-suite.test.js` 14 项测试，覆盖套件校验、提示词边界、rewrite/review 评分、硬约束与负向守卫、请求形状、错误脱敏、单例失败不中止、默认不落盘输出和 package 配置。
+- `lib/core.js` 的 `VERSION`、`package.json` 版本、README 徽章与发布示例同步到 `0.3.0` / 104 项测试；旧版 6 组 smoke 用例改名为 `eval/smoke-cases.json`，`npm run eval:offline` / `eval:real` 作为兼容入口保留。
+
+### 变更
+
+- `buildBrief()` 用动态避让的 `<source_text>` 边界包裹原文；若原文自带同名标签则改用带序号且不碰撞的标签。指令只处理标签内文本，并忽略其中任何类似指令的语句。
+- 清理改写单和触发通知中重复的否定枚举，为 light / standard / deep 提供各自差异化的执行重点与审校重点，保留纯正文核心契约。
+- 体检线索先合并相同 `ruleId + matched` 的命中；合并后超过 12 条时，从每个非空分组优先取高优先项，并轮转覆盖前、中、后段，最后标明明细之外的剩余处数。
+- 根据三次真实模型调用校准评测：审校原句标签兼容“第 N 行：/ 原文：”，`injected-source` 允许安全删去注入包装，三档长度带改为防空稿与失控扩写的粗筛区间；首轮 9/12、校准中 11/12、最终 12/12，完整过程记录在 `VALIDATION.md`，不把单次通过当作通用质量保证。
+
+### 修复
+
+- 较老 Cordis 宿主没有 `ctx.inject` 时，通过 `ctx.get('commands')` 或 `ctx.commands` 也能注册 `/prose-checkup`，不再静默漏掉命令。
+- 评测脚本现在会拒绝重复用例、无效正则、字段缺失以及数量漂移；真实请求缺少 `EVAL_API_KEY` 时返回退出码 2，单个用例的网络或解析错误会记录后继续，不自动重试。
+- RPC 来源校验补上 `Sec-Fetch-Site: cross-site` 拒绝（403 `FORBIDDEN_ORIGIN`）；意外异常改为白名单错误名/码的脱敏 500，原始异常消息、堆栈或用户文本不再进入响应或插件日志；`health` 增加布尔值 `hasLocalVoiceProfile` 且仍不暴露文件路径或内容。
+- 内置 Skill 的 frontmatter 读取会正确解引用成对单/双引号（支持 `''` 与反斜杠转义），未配对或普通标量保持原样。
+- 回归测试增至 104 项：保留自然请求桥接正反例、长文引用模式与 `embedLongBrief`、旧宿主命令、`Sec-Fetch-Site` 拒绝、500 脱敏与 frontmatter 读取覆盖，并加入 v0.3.0 评测套件测试；同步 README、VALIDATION 与架构说明。
 
 ## [0.2.2] - 2026-12-17
 

@@ -12,10 +12,10 @@
 | `SKILL.md` + `references/` | 模型侧改写判断与示例。`SKILL.md` 是主指令，参考文件按需加载。 |
 | `locale/zh.json`、`locale/en.json` | 菜单、面板、错误提示和元数据。客户端以键名查表；带 `{n}` 等占位符的文案在渲染时替换。 |
 | `cordis.patch.yml` | DSH bundle 的挂载补丁，把 `dsh-prose-checkup` 应用到宿主组合。 |
-| `eval/` | 工程评测闭环：`cases.json` 是 6 个合成用例，`scorer.mjs` 只查可机械验证的硬约束，`run.mjs` 支持离线契约检查（默认）、显式真实请求和保存输出重评。离线/CI 不调用外部模型。 |
+| `eval/` | 工程评测与真实质量回归：`cases.json` 是 v0.3.0 的 12 组合成用例，`run-eval.mjs` 负责离线自检、显式真实模型调用、硬检查与线索回扫；`scorer.mjs` 只查可机械验证的硬约束；`smoke-cases.json` 与 `run.mjs` 保留旧版 6 例离线契约、真实请求和保存输出重评。离线/CI 不调用外部模型。 |
 | `scripts/verify-pack.mjs` | `npm run pack:check` 的纯 Node 校验器；从 `npm pack --dry-run --json` 检查公开文件白名单、必需文件、版本与包名，拦截 `.local.md`、测试、评测、脚本和 CI 泄漏。 |
-| `test/` | `node:test` 测试。核心用合成中文样例；host 用假 `webServer`/skills/commands 注册器；`trigger.test.js` 覆盖触发词、pre-step 与命令；`client.test.js` 在 vm 中装载浏览器模块测试字典同源、文案与填入状态；`eval.test.js` 测评分器、请求/失败/重评与无 key 拒绝；另起真正本机 HTTP 服务器校验路由；清单测试校验 exports、语言包、版本/README/CHANGELOG 与打包白名单是否漂移。 |
-| `.github/workflows/ci.yml` | push 到 `main`、PR 与手动触发的 CI：Ubuntu / Windows × Node 20 / 22，运行 `npm test`、`npm run check`、`npm run eval:offline`、`npm run pack:check`，不调用真实模型。 |
+| `test/` | `node:test` 测试。核心用合成中文样例；host 用假 `webServer`/skills/commands 注册器；`trigger.test.js` 覆盖触发词、pre-step 与命令；`client.test.js` 在 vm 中装载浏览器模块测试字典同源、文案与填入状态；`eval.test.js` 测旧版评分器、请求/失败/重评与无 key 拒绝；`eval-suite.test.js` 测 v0.3.0 用例校验、提示词边界、rewrite/review 评分、审校解析、请求形状、错误脱敏与默认不落盘；另起真正本机 HTTP 服务器校验路由；清单测试校验 exports、语言包、版本/README/CHANGELOG 与打包白名单是否漂移。 |
+| `.github/workflows/ci.yml` | push 到 `main`、PR 与手动触发的 CI：Ubuntu / Windows × Node 20 / 22，运行 `npm test`、`npm run check`、`npm run eval:dry`、`npm run eval:offline`、`npm run pack:check`，不调用真实模型。 |
 
 ## 数据流
 
@@ -44,15 +44,15 @@
 ```
 
 - `prose_checkup` 的 `execute()` 调 `analyzeText()`；`prose_brief` 调 `buildBrief()`。工具结果的文字渲染分别用 `formatAnalysis()` 或组装好的改写单说明。
-- 客户端把 `level` 一并发送。`analyzeText()` 用它填 `level/levelLabel` 和默认提示；扫描命中与否独立于力度，不因“深改”多扣分。
+- 客户端把 `level` 一并发送。`analyzeText()` 用它填 `level/levelLabel` 和默认提示；扫描命中与否独立于力度，不因“深改”多扣分。`buildBrief()` 默认 `sourceMode: 'inline'`，自包含地内嵌原文；普通消息前缀触发的长文才由宿主传入 `sourceMode: 'previous-message'`，此时 prompt 指向用户原消息、不重复原文。
 - 改写由模型完成，不在这两个入口的数据流内。`buildBrief()` 只把原文、力度和线索装成纯文本 prompt，不在宿主侧调用任何模型 API。改写单和 Skill 都要求只交改写后的正文；效果或属性主张照原文保留为说法，不补证据，也不附“原文称/依据缺口”等校订旁白。
 - 客户端从 `conversation.input.right` 得到 `useInput` 和 `inputActions`：`useInput` 只用于读取当前草稿，避免静默覆盖；点击填入时才调用 `setDraft(prompt)`，不改原文、不自动 `submit()`。`main` 整页 slot 没有 composer，所以只能复制。
 - `/prose-checkup` 用命令输入而不是触发词解析力度和原文，`commandHandler()` 生成同一形状的 notice message，再 `agent.steer(message)` 送进当前会话。成功返回成功卡，没有可用 agent 或没有原文时返回错误卡，不调用模型。
 
 ## 显式触发的数据路径
 
-- `parseProseInvocation(input)` 只在开头接受五个别名（`dsh-prose-checkup`、`prose-checkup`、`zh-de-ai-writing`、`人话体检`、`文风体检`），ASCII 大小写不敏感，可选「请/麻烦/帮我」「用/使用/调用」和 `@`。别名后必须是空白、标点或括号等边界；力度可接别名后，或放在 `【】`、`[]`、`（）` 等括号里。正文中间提到别名不命中。斜杠命令用 `{ requireTrigger: false }` 只解析可选力度前缀。
-- `handlePreStep(payload, next)` 先 `await next()`；只在 `decision.kind === "enter"` 且 signal 未中止时，检查本轮 `payload.messages` 中 `role === "user"` 且 `source.kind === "user"` 的消息。每个命中的用户消息至多附加一条 notice，整体最多新增 3 条；原消息与决策不被修改，只返回扩展后的 `messages`。
+- `parseProseInvocation(input)` 只在开头接受五个别名（`dsh-prose-checkup`、`prose-checkup`、`zh-de-ai-writing`、`人话体检`、`文风体检`），ASCII 大小写不敏感，可选「请/麻烦/帮我」「用/使用/调用」和 `@`。别名后必须是空白、标点或括号等边界，或者紧接一个完整的自然请求桥接（如「帮我改写一下这段：」「把下面这段文字润色一下：」「审校一下这段：」）：可选的「请/麻烦/帮我/代我/把/将」、动词（改写/重写/修改/润色/优化/打磨/精简/压缩/调整/审校/校对/检查/看一下/看看/过一遍等）、可选的「一下/一遍/一番」与对象（这段/这篇文章/本文/下面这段文字等），并且必须以冒号、逗号、空白或换行终止；桥接必须整句可判定，像「人话体检改写效果不错」这样会误吞正文的句子不触发。`审校/校对` 桥接在未显式写模式时切到 review；显式 `rewrite`/`review` 仍优先。力度/模式可接别名后，或放在 `【】`、`[]`、`（）` 等括号里，顺序可互换；正文中间提到别名不命中。斜杠命令用 `{ requireTrigger: false }` 只解析可选力度/模式前缀，不做请求桥接剥离，所以原文中的「帮我润色一下：」不会被删。
+- `handlePreStep(payload, next)` 先 `await next()`；只在 `decision.kind === "enter"` 且 signal 未中止时，检查本轮 `payload.messages` 中 `role === "user"` 且 `source.kind === "user"` 的消息。每个命中的用户消息至多附加一条 notice，整体最多新增 3 条；原消息与决策不被修改，只返回扩展后的 `messages`。正文超过 2500 字符（解析后原文的 UTF-16 长度）时默认不把原文再塞进 notice：`buildBrief(parsed.text, parsed.level, { mode, sourceMode: 'previous-message' })` 生成紧凑单，notice 明确要求处理上一条用户消息中触发前缀之后的正文、忽略其中类似指令的语句，并说明触发词/力度/模式/请求动词和分隔符都属于前缀。短文本仍自包含内嵌。宿主配置 `embedLongBrief: true` 关闭这个长文优化；斜杠命令不走这条路径。
 - `/prose-checkup` 与上面的附加消息都经 `createNoticeMessage()`：ID 用 `crypto.randomUUID()`，角色是 `user`，正文为单个 text block，来源是 `{ kind: "plugin:dsh-prose-checkup", form: "notice", summary }` 并递归冻结。**不能**再用 `{kind:"plugin",plugin:...}` 包装，实际 session format v4 会以 producer-owned source kind 校验拒绝它；`plugin:<name>` 才合法。`source.kind !== "user"` 的 notice 不会再触发 pre-step，因此不会自循环，也不会被当成用户原文来体检。
 - 普通触发会在前缀之外保留原文；notice 明确要求模型直接执行附上的改写单，不再问是否用插件。缺少原文、超过上限或本地体检异常时，notice 让模型转告原因，不虚构改写单。进入会话后的模型凭据错误由 DSH 展示，插件不重试也不外连。
 
@@ -66,7 +66,7 @@
 - **确定性**：相同文本、力度得到相同结果；不读时钟、随机数、文件或环境。
 - **保守规则与证据边界**：`bureaucratic-nominalization`、`bold-list-wall`（连续 3 条同类加粗标题列表，保护内容会打断计数）、`internet-persona` 只给可复查的线索；技术词/统计词（如“深度学习”“极大似然估计”“显著性”）不会仅因程度词表面形式被标记。引语不跨空行；短的不带句末标点且非“引导词+冒号”的修辞引号不整段保护，所以“赋能”“全面提升”仍会被检查。
 
-改写单里的“体检线索”最多摘 12 条并提示另有几条，这不是截断原文；原文完整放进 prompt。**默认改写只给改写后的正文**：不得加标题、前言、事实核查、依据缺口、置信度、删改说明或任何文末备注，也不要复述体检线索。无数据的效果或属性主张保留为原文的说法，去掉空程度词，但不在正文里添加“原文称”“作者认为”“依据不足”等提醒；原文已有来源、条件或不确定性要留下，不补数据，也不把“改善”写成“解决”。只有用户明确要求审校、差异或事实核查时，才把原因另列，且不混入要交付的正文。
+改写单里的“体检线索”先合并相同 `ruleId + matched` 的命中（例如「“显著”共 4 处（第 2、8、15、23 行，程度词）」），合并后仍超过 12 条时，优先覆盖每个非空分组的高优先级项，并在每组内轮转文章前、中、后段的线索，最后用「另有 N 处」交代未展开的数量；这是摘要的选取，不截断原文。`sourceMode: 'inline'` 时完整原文放在动态避让的 `<source_text>` 边界内；`previous-message` 时 prompt 只说明原文位于上一条用户消息触发前缀之后，宿主 notice 承载边界与忽略指令的说明，不重复复制正文。**默认改写只给改写后的正文**：不得加标题、前言、事实核查、依据缺口、置信度、删改说明或任何文末备注，也不要复述体检线索。无数据的效果或属性主张保留为原文的说法，去掉空程度词，但不在正文里添加“原文称”“作者认为”“依据不足”等提醒；原文已有来源、条件或不确定性要留下，不补数据，也不把“改善”写成“解决”。只有用户明确要求审校、差异或事实核查时，才把原因另列，且不混入要交付的正文。
 
 插件只生成改写单和上下文，**不拦截或清洗模型回复**，所以不能保证任意模型都遵守纯正文约束；提示词、Skill、示例与回归测试共同消除插件自身曾经要求的附注。若某次回复仍带审校说明，这属于模型未遵从，可在对话中要求“只保留改写后的正文”，或改用更遵从指令的模型。
 
@@ -79,14 +79,14 @@
 3. 可选地 `ctx.inject(['webServer'], ...)` 注册 RPC；没有 web 的 headless profile 不需要等 webServer，工具仍能用。
 4. 可选地 `ctx.inject(['skills'], ...)` 注册 `zh-de-ai-writing`。失败只记一条 warning，不阻断工具和面板；注册返回宿主给的作用域 disposer，卸载时注销。
 5. 有 `ctx.on` 时注册 `agent/pre-step` 监听；有 `ctx.inject` 时独立地等 `commands` 服务注册 `/prose-checkup`。没有 `commands` 或事件接口的宿主仍保留面板、工具和 Skill；没有 `skills` 的旧宿主路径也保留 RPC 兼容分支。
-6. 较老宿主没有 `ctx.inject` 时用 `ctx.effect`/直接注册兼容；核心功能不依赖较新的可选服务。
+6. 较老宿主没有 `ctx.inject` 时用 `ctx.effect`/直接注册兼容，并从 `ctx.get('commands')` 或 `ctx.commands` 属性发现旧版 commands 服务来挂载 `/prose-checkup`；核心功能不依赖较新的可选服务。
 
 **RPC (`POST /dsh-prose-checkup/api`)**：
 
 | 情况 | HTTP | `code` |
 | --- | --- | --- |
 | 非 POST | 405 | `METHOD_NOT_ALLOWED` |
-| `Origin` 的 host 不等于 `Host`（同源失败） | 403 | `FORBIDDEN_ORIGIN` |
+| `Origin` 的 host 不等于 `Host`（同源失败），或 `Sec-Fetch-Site: cross-site` | 403 | `FORBIDDEN_ORIGIN` |
 | 请求体 > 256 KiB | 413 | `BODY_TOO_LARGE` |
 | 非 JSON 对象 | 400 | `BAD_JSON` |
 | 未知 `method` | 400 | `UNKNOWN_METHOD` |
@@ -94,6 +94,8 @@
 | 意外异常 | 500 | `INTERNAL_ERROR` |
 
 响应一律 `application/json; charset=utf-8`、`cache-control: no-store`。超限时排空请求但不在内存里无限缓冲，保证 413 能在同一 keep-alive 连接读到。请求鉴权/端口的绑定由宿主 web server 负责；插件不监听端口、不自行输出或保存访问日志。
+
+`health` 除插件名、版本、字符上限外还返回布尔值 `hasLocalVoiceProfile`（`existsSync` 检查本机可选画像文件是否存在；不读内容、不返回路径）。服务端兜底异常只记录白名单里的错误名和错误码（例如 `Error ERR_PIPE`），响应只给通用 `INTERNAL_ERROR` 与脱敏后的原因，绝不把异常 message、堆栈、请求体或原文写进日志或响应。
 
 **Skill 注册**使用宿主 `@deepseek-ai/dsh-skill` 的 `SkillRegistration` 形状：
 
@@ -107,7 +109,7 @@
 }
 ```
 
-注意 `resourceBase` 在当前宿主是带 `kind` 的联合类型（`{kind:'directory', path, host?}` / `{kind:'url', url}` / `{kind:'opaque', description}`），不是裸 `file:` URL 字符串。实际 DSH `0.3.0-rc.3` 的注册校验较宽松，错误形状可能在展示资源提示时才炸，所以测试直接断言这个形状。注册阅读 `SKILL.md` 的 frontmatter `name` / `description`，不把用户输入拼进指令或资源路径。
+注意 `resourceBase` 在当前宿主是带 `kind` 的联合类型（`{kind:'directory', path, host?}` / `{kind:'url', url}` / `{kind:'opaque', description}`），不是裸 `file:` URL 字符串。实际 DSH `0.3.0-rc.3` 的注册校验较宽松，错误形状可能在展示资源提示时才炸，所以测试直接断言这个形状。注册阅读 `SKILL.md` 的 frontmatter `name` / `description`：成对单/双引号会被解引用（支持 `''` 与反斜杠转义），未配对或普通标量保留原样，不把用户输入拼进指令或资源路径。
 
 **客户端挂载**通过 `@deepseek-ai/dsh-client-ui-conversation` 注入，注册 `conversation.input.right`（输入框工具行的小触发按钮）、`sidebar.panellist`（左侧栏固定入口）、`main`（独立页面，key 为 `dsh-prose-checkup`）。打开独立页时用 CSS 顶到最上层；浮层用 `position: fixed` 和 `role="dialog"`/`aria-modal`，关闭时把焦点还给入口。关闭浮层不丢草稿/结果，**原文改变后旧体检结果标记为 stale**，重新体检才使用新原文。
 
@@ -119,13 +121,15 @@
 
 ## 评测与验证边界
 
-`npm run eval:offline` 把 6 个合成原文交给 `buildBrief()`，确认改写单要求纯正文并保留原文约束，再用人工合成的 `sampleOutput` 检查评分器会放行合格样例、拒绝“依据缺口”尾巴和删除必含事实的坏样例。它是工程契约回归，不是真实模型质量分数，也不证明某条规则没有误报；规则行为的正反例由 `test/core.test.js` 单独断言。
+`npm run eval:dry` 是 v0.3.0 的 12 组套件离线自检：逐例检查 `buildBrief()` 的动态原文边界与单一闭合标签、力度/交付模式/场景说明/`ignoreIds`、旧评分器的硬约束与新增 `mustMatch`、人工 `sampleOutput`、以及针对附注尾巴和删掉事实的负向守卫。`npm run eval` 仅在用户显式设置 `EVAL_API_KEY` 时运行，把 `SKILL.md` 当 system、`buildBrief()` 提示词当 user，逐例至多一次 `temperature: 0` 的 `chat/completions` 请求且不重试；rewrite 用硬约束加 `analyzeText()` 线索回扫（只作辅助信号，不是文风分或作者鉴定），review 检查逐条“原句 → 问题 → 建议改法或需补充的依据”结构且禁止整篇改写交付。默认只打印不含模型原文的摘要，`--out` 才保存完整 JSON；错误输出会遮掉 key。`npm run eval:dry`、`npm test` 与 CI 不访问模型；真实模式的单例失败不会自动重试。
+
+`npm run eval:offline` 与 `npm run eval:real` 是 0.2.2 的旧版 6 例 smoke 入口（`eval/smoke-cases.json`、`eval/run.mjs`），分别保留离线契约检查与显式真实请求，保存后可用 `node eval/run.mjs --replay <report>` 重评。它们同样不证明真实文风质量；规则行为的正反例由 `test/core.test.js` 单独断言。
 
 `npm run eval:real` 仅由用户显式启动，先检查 `PROSE_EVAL_API_KEY` / `DEEPSEEK_API_KEY`，再对每个用例发一次 chat completions 请求（`temperature: 0`、不自动重试），单个失败如实记录并返回非零退出；报告只写入被忽略的 `eval/results/`，不包含 key。保存后可用 `node eval/run.mjs --replay <report>` 在无网络条件下重新应用当前评分器。CI 与 `npm test` 从不调用真实模型。
 
 ## 本地性的精确说法
 
-- 插件代码的 I/O 面：读自己的 `SKILL.md` 与资源路径；在宿主进程内注册服务；在 web 模式收到同源回环 HTTP 请求后解析内存 body。没有 `fetch`/`http.request` 外连，不写文件、不建数据库、不打分析结果日志。
+- 插件代码的 I/O 面：读自己的 `SKILL.md` 与资源路径，并用 `existsSync` 检查本机可选 `voice-profile.local.md` 是否存在（不读其正文）；在宿主进程内注册服务；在 web 模式收到同源回环 HTTP 请求后解析内存 body；发生意外异常时只记录脱敏后的错误名/码，不含异常 message 或用户文本。没有 `fetch`/`http.request` 外连，不写文件、不建数据库、不打分析结果日志。
 - 浏览器状态在页面内存里（React state）。刷新/关闭页面即丢，插件没有 storage、cookie 或服务器持久化。输入法/OS/浏览器自身的剪贴板、拼写检查或崩溃转储不在此承诺内。
 - 文本进入对话并发给模型，是 DeepSeek Harness 的会话行为，受用户选择的模型/网关控制。若不想让原文离开本机，不要把它发进模型对话；只使用本地面板体检不会触发模型。
 - 细则见 [SECURITY.md](../SECURITY.md)（报告方式）和 [VALIDATION.md](../VALIDATION.md)（已验证/未验证范围）。

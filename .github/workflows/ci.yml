@@ -27,6 +27,8 @@ jobs:
         run: npm test
       - name: Syntax checks
         run: npm run check
+      - name: Offline evaluation suite self-check
+        run: npm run eval:dry
       - name: Offline evaluation loop
         run: npm run eval:offline
       - name: Packed-file allow-list

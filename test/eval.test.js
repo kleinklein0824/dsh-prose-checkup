@@ -57,7 +57,7 @@ test('prompt checks reject a brief that loses the pure-body instruction', () => 
   const item = cases[0]
   const brief = buildBrief(item.input, item.level)
   assert.equal(promptChecks(item, brief).every((check) => check.ok), true)
-  const changed = { ...brief, prompt: brief.prompt.replace('1. 只输出改写后的正文。', '1. 请改写。') }
+  const changed = { ...brief, prompt: brief.prompt.replace('1. 只输出改写后的正文，', '1. 请改写。') }
   const failed = promptChecks(item, changed).filter((check) => !check.ok).map((check) => check.name)
   assert.deepEqual(failed, ['demands final body only'])
 })

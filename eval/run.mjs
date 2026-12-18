@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 /**
- * Offline contract/scorer self-check plus an opt-in real-model smoke loop.
+ * Legacy six-case smoke loop: offline contract/scorer self-check plus an
+ * opt-in real-model check. The full 12-case evaluation lives in
+ * eval/run-eval.mjs; this file and its fixtures are kept so older saved
+ * reports and the short smoke loop stay reproducible.
  *
  * `--offline` is the default and is fully deterministic without network or
  * credentials. `--real` spends a model request per case only when explicitly
@@ -15,12 +18,12 @@ import { buildBrief, VERSION } from '../lib/core.js'
 import { scoreResponse } from './scorer.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const CASES_PATH = path.join(here, 'cases.json')
+const CASES_PATH = path.join(here, 'smoke-cases.json')
 
 export function loadCases(filename = CASES_PATH) {
   const parsed = JSON.parse(fs.readFileSync(filename, 'utf8'))
   if (!parsed || parsed.schema !== 1 || !Array.isArray(parsed.cases) || parsed.cases.length === 0) {
-    throw new Error('eval/cases.json must contain schema: 1 and a non-empty cases array')
+    throw new Error('eval/smoke-cases.json must contain schema: 1 and a non-empty cases array')
   }
   const ids = new Set()
   for (const item of parsed.cases) {
@@ -39,11 +42,17 @@ export function promptChecks(caseDef, brief) {
   const prompt = brief?.prompt || ''
   const checks = []
   const add = (name, ok) => checks.push({ name, ok: Boolean(ok) })
+  const end = prompt.match(/\n<([a-z][a-z0-9_]*)>\n([\s\S]*)\n<\/\1>$/)
+  const tag = end?.[1]
   add('buildBrief ok', brief?.ok === true)
   add('names the bundled Skill', /zh-de-ai-writing Skill/.test(prompt))
-  add('demands final body only', prompt.includes('1. 只输出改写后的正文。'))
+  add('demands final body only', prompt.includes('1. 只输出改写后的正文，'))
   add('forbids trailing audit notes', prompt.includes('不要加标题、前言、说明、免责声明、事实核查、依据缺口、置信度、改写说明'))
-  add('keeps the exact input', prompt.endsWith(`【原文】\n${caseDef.input}`))
+  add('keeps the exact input', Boolean(end) && end[2] === caseDef.input && prompt.endsWith(`<${tag}>\n${caseDef.input}\n</${tag}>`))
+  add(
+    'isolates the source with a boundary instruction',
+    Boolean(tag) && prompt.includes(`仅处理 <${tag}> 与 </${tag}> 标签内的待改文本`) && !caseDef.input.toLowerCase().includes(tag),
+  )
   add('forbids invented facts', prompt.includes('不得补造原文没有的数据、案例、引语或因果'))
   return checks
 }
@@ -291,12 +300,13 @@ function printHelp() {
     'dsh-prose-checkup evaluation loop',
     '',
     '  node eval/run.mjs [--offline] [--out report.json]',
-    '      离线检查改写单契约、评测器正反守卫和合成样例；不联网、不需要 key。',
+    '      旧版 6 条 smoke：离线检查改写单契约、评测器正反守卫和合成样例；不联网、不需要 key。',
     '  node eval/run.mjs --real [--out eval/results/real.json]',
     '      显式按需调用真实模型（每个 case 一次请求，可能产生费用）。',
     '      需要 DEEPSEEK_API_KEY 或 PROSE_EVAL_API_KEY；可选 PROSE_EVAL_MODEL、PROSE_EVAL_BASE_URL。',
     '  node eval/run.mjs --replay eval/results/real.json [--out replayed.json]',
     '      离线重评已保存的原始模型输出，不再次请求、不产生费用。',
+    '  完整 12 条真实模型评测请使用 node eval/run-eval.mjs（见 npm run eval:dry）。',
     '',
     'CI 只运行离线契约检查。真实模型模式不是文风分数，也不判作者。',
   ].join('\n'))

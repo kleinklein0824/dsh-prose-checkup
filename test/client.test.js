@@ -13,7 +13,7 @@ function loadClient({ navigatorLanguage = 'zh-CN' } = {}) {
   assert.ok(source.includes(marker), 'client.js should expose its module definition for this sandbox')
   const instrumented = source.replace(
     marker,
-    "    return {\n      __test: { NESTED, makeT, slotLabel, fill, activeLanguage, planFillAction },\n      inject: ['slots'],",
+    "    return {\n      __test: { NESTED, makeT, slotLabel, fill, activeLanguage, planFillAction, planDraftLoad, briefRequestArgs, previewSegments, focusWrapIndex, getTabbableElements },\n      inject: ['slots'],",
   )
   let definition
   const fakeReact = {
@@ -108,7 +108,7 @@ test('slotLabel prefers a real host-bound label and otherwise follows the active
     bind: () => (key) => key,
     getLocale: () => ({ active: 'en-US' }),
   }
-  assert.equal(client.slotLabel(english), 'Plain speech check')
+  assert.equal(client.slotLabel(english), 'Plain speech')
   assert.equal(client.slotLabel({ getLocale: () => ({ active: 'fr-FR' }) }), '人话体检')
 })
 
@@ -119,7 +119,7 @@ test('slotLabel falls back to navigator language or Chinese when locale calls th
   }
   assert.equal(client.slotLabel(broken), '人话体检')
   const englishClient = loadClient({ navigatorLanguage: 'en-GB' })
-  assert.equal(englishClient.slotLabel(undefined), 'Plain speech check')
+  assert.equal(englishClient.slotLabel(undefined), 'Plain speech')
   englishClient.sandbox.navigator.language = 'zh-TW'
   assert.equal(englishClient.slotLabel(undefined), '人话体检')
 })
@@ -162,4 +162,138 @@ test('planFillAction asks twice before replacing a non-empty edited draft', () =
     plain(client.planFillAction({ ...first, fillState: 'confirm', confirmedDraft: '另一份草稿' })),
     { type: 'confirm', confirmDraft: '我还没写完' },
   )
+})
+
+test('planDraftLoad treats an empty editor directly but confirms before overwriting edits', () => {
+  assert.deepEqual(plain(client.planDraftLoad({ text: '', liveDraft: '  \n' })), { type: 'unavailable' })
+  assert.deepEqual(plain(client.planDraftLoad({ text: '同一份', liveDraft: '同一份' })), { type: 'focus' })
+  assert.deepEqual(plain(client.planDraftLoad({ text: '', liveDraft: '新的草稿' })), { type: 'apply' })
+  assert.deepEqual(plain(client.planDraftLoad({ text: ' \n', liveDraft: '新的草稿' })), { type: 'apply' })
+  assert.deepEqual(
+    plain(client.planDraftLoad({ text: '我写的内容', liveDraft: '新的草稿', confirmingDraft: null })),
+    { type: 'confirm', draft: '新的草稿' },
+  )
+  assert.deepEqual(
+    plain(client.planDraftLoad({ text: '我写的内容', liveDraft: '新的草稿', confirmingDraft: '新的草稿' })),
+    { type: 'apply' },
+  )
+  assert.deepEqual(
+    plain(client.planDraftLoad({ text: '我写的内容', liveDraft: '又改过的草稿', confirmingDraft: '新的草稿' })),
+    { type: 'confirm', draft: '又改过的草稿' },
+  )
+})
+
+test('briefRequestArgs sends trim context, unique ignore ids and the active UI language', () => {
+  const args = client.briefRequestArgs({
+    text: '一段文字',
+    level: 'deep',
+    mode: 'review',
+    context: '  给同事看的说明  ',
+    ignoredIds: new Set(['a', 7, 'b', 'a']),
+    lang: 'en',
+  })
+  assert.deepEqual(plain(args), {
+    text: '一段文字',
+    level: 'deep',
+    mode: 'review',
+    context: '给同事看的说明',
+    ignoreIds: ['a', 'b'],
+    lang: 'en',
+  })
+  assert.deepEqual(plain(client.briefRequestArgs(undefined)), {
+    text: '',
+    context: '',
+    ignoreIds: [],
+    lang: 'zh',
+  })
+  assert.equal(client.briefRequestArgs({ lang: 'fr' }).lang, 'zh')
+})
+
+test('previewSegments splits source text once, skipping overlaps and invalid ranges', () => {
+  const findings = [
+    { id: 'a', start: 1, end: 3 },
+    { id: 'overlap', start: 2, end: 4 },
+    { id: 'bad', start: -1, end: 2 },
+    { id: 'empty', start: 3, end: 3 },
+    { id: 'c', start: 4, end: 5 },
+  ]
+  const segments = plain(client.previewSegments('甲乙丙丁戊', findings))
+  assert.deepEqual(
+    segments.map((segment) => [segment.kind, segment.text, segment.finding?.id]),
+    [
+      ['text', '甲', undefined],
+      ['finding', '乙丙', 'a'],
+      ['text', '丁', undefined],
+      ['finding', '戊', 'c'],
+    ],
+  )
+  assert.deepEqual(plain(client.previewSegments('abc', null)), [{ kind: 'text', text: 'abc' }])
+})
+
+test('focusWrapIndex wraps forwards, backwards and from outside the tab order', () => {
+  assert.equal(client.focusWrapIndex(4, 0, false), 1)
+  assert.equal(client.focusWrapIndex(4, 3, false), 0)
+  assert.equal(client.focusWrapIndex(4, -1, false), 0)
+  assert.equal(client.focusWrapIndex(4, 0, true), 3)
+  assert.equal(client.focusWrapIndex(4, 2, true), 1)
+  assert.equal(client.focusWrapIndex(4, -1, true), 3)
+  assert.equal(client.focusWrapIndex(1, 0, false), 0)
+  assert.equal(client.focusWrapIndex(1, 0, true), 0)
+  assert.equal(client.focusWrapIndex(0, 0, false), -1)
+})
+
+test('getTabbableElements keeps visible enabled controls and skips hidden or negative ones', () => {
+  const make = (id, attrs = {}, extra = {}) => ({
+    id,
+    disabled: false,
+    hidden: false,
+    getAttribute(name) {
+      return Object.prototype.hasOwnProperty.call(attrs, name) ? attrs[name] : null
+    },
+    closest() {
+      return null
+    },
+    ...extra,
+  })
+  const visible = make('visible', { tabindex: '0' })
+  const nodes = [
+    visible,
+    make('disabled', {}, { disabled: true }),
+    make('aria-hidden', { 'aria-hidden': 'true' }),
+    make('hidden-prop', {}, { hidden: true }),
+    make('hidden-parent', {}, { closest: () => make('section') }),
+    make('negative', { tabindex: '-1' }),
+  ]
+  const root = {
+    querySelectorAll(selector) {
+      assert.match(selector, /button/)
+      assert.match(selector, /textarea/)
+      return nodes
+    },
+  }
+  assert.deepEqual(
+    Array.from(client.getTabbableElements(root), (element) => element.id),
+    ['visible'],
+  )
+  assert.equal(client.getTabbableElements(null).length, 0)
+})
+
+test('both locale bundles carry every newly exposed mode, context and editor key', () => {
+  const keys = [
+    'editor.editTab', 'editor.previewTab', 'editor.previewLabel', 'editor.previewHint',
+    'editor.viewLabel', 'editor.loadDraft', 'editor.confirmDraft', 'editor.draftConfirm',
+    'editor.overLimit', 'mode.label', 'mode.rewrite', 'mode.review', 'mode.rewriteHint',
+    'mode.reviewHint', 'context.label', 'context.placeholder', 'context.hint',
+    'result.truncatedGroup', 'result.dismiss', 'result.restore', 'result.dismissAria',
+    'result.restoreAria', 'finding.markAria', 'brief.contextLabel', 'brief.contextPlaceholder',
+    'brief.controlsHint', 'brief.dirty', 'brief.refresh', 'brief.refreshReview', 'brief.refreshing',
+  ]
+  for (const language of ['zh', 'en']) {
+    for (const key of keys) {
+      const value = key.split('.').reduce((node, part) => node && node[part], nested[language])
+      assert.equal(typeof value, 'string', `${language} should define ${key}`)
+      assert.notEqual(value, key)
+      assert.ok(value.length > 0)
+    }
+  }
 })

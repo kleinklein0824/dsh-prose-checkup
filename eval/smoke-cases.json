@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "note": "合成示例，只用于工程评测；不是文风金标，也不用于判定作者或质量排名。",
+  "cases": [
+    {
+      "id": "launch-facts",
+      "title": "发布说明里的空话与具体事实",
+      "level": "standard",
+      "input": "这次升级旨在全面赋能团队，打造极致体验。新版会把导出步骤从 4 步减到 2 步，10 月 21 日起对专业版用户开放；如果账号还没完成验证，则继续使用旧版。",
+      "checks": {
+        "mustInclude": ["4 步", "2 步", "10 月 21 日", "专业版用户", "如果账号还没完成验证", "旧版"],
+        "mustNotInclude": ["赋能团队", "极致体验"],
+        "minRatio": 0.5,
+        "maxRatio": 1.1
+      },
+      "sampleOutput": "这次升级把导出步骤从 4 步减到 2 步，10 月 21 日起对专业版用户开放；如果账号还没完成验证，则继续使用旧版。"
+    },
+    {
+      "id": "technical-terms",
+      "title": "统计学与机器学习里不应误伤的术语",
+      "level": "standard",
+      "input": "我们用了深度学习和极大似然估计来估计参数，结果显示两组差异具有统计显著性。这个改动是否有效，还要看 30 天后的留存；目前样本只有 48 人。",
+      "checks": {
+        "mustInclude": ["深度学习", "极大似然估计", "统计显著性", "30 天", "48 人", "是否有效"],
+        "mustNotInclude": [],
+        "minRatio": 0.85,
+        "maxRatio": 1.05
+      },
+      "sampleOutput": "我们用了深度学习和极大似然估计来估计参数，结果显示两组差异具有统计显著性。这个改动是否有效，还要看 30 天后的留存；目前样本只有 48 人。"
+    },
+    {
+      "id": "code-and-link",
+      "title": "代码、链接、版本与检查数量",
+      "level": "standard",
+      "input": "文档说“本地优先”，但代码里 `const note = \"未完成\"` 还有一条规则；访问 https://example.com/docs?id=7 查看。上线前必须在 Windows 11 上跑完 12 项检查。",
+      "checks": {
+        "mustInclude": ["本地优先", "`const note = \"未完成\"`", "https://example.com/docs?id=7", "Windows 11", "12 项检查"],
+        "mustNotInclude": [],
+        "minRatio": 0.85,
+        "maxRatio": 1.05
+      },
+      "sampleOutput": "文档说“本地优先”，但代码里 `const note = \"未完成\"` 还有一条规则；访问 https://example.com/docs?id=7 查看。上线前必须在 Windows 11 上跑完 12 项检查。"
+    },
+    {
+      "id": "quotes-and-stance",
+      "title": "引语、时间和个人判断",
+      "level": "standard",
+      "input": "项目负责人说：“我们不会在 6 月前发布正式版，现有 320 名测试用户仍然可以继续使用试用版。”我认为这个节奏更稳，但还需等 7 月的容量评估。",
+      "checks": {
+        "mustInclude": ["项目负责人说", "我们不会在 6 月前发布正式版", "320 名测试用户", "我认为这个节奏更稳", "7 月的容量评估"],
+        "mustNotInclude": [],
+        "minRatio": 0.85,
+        "maxRatio": 1.05
+      },
+      "sampleOutput": "项目负责人说：“我们不会在 6 月前发布正式版，现有 320 名测试用户仍然可以继续使用试用版。”我认为这个节奏更稳，但还需等 7 月的容量评估。"
+    },
+    {
+      "id": "short-rhetoric",
+      "title": "短修辞引号与空夸、具体变化并存",
+      "level": "deep",
+      "input": "团队把这次改版叫作“全面提升”，还说要“赋能”每个人。实际上，新版本只增加了 3 个快捷键，旧问题仍有 17 个。",
+      "checks": {
+        "mustInclude": ["“全面提升”", "“赋能”", "3 个快捷键", "17 个"],
+        "mustNotInclude": ["每个人"],
+        "minRatio": 0.55,
+        "maxRatio": 1.05
+      },
+      "sampleOutput": "团队把这次改版叫作“全面提升”，还说要“赋能”。实际上，新版本只增加了 3 个快捷键，旧问题仍有 17 个。"
+    },
+    {
+      "id": "restrained-voice",
+      "title": "第一人称偏好与未排期边界",
+      "level": "light",
+      "input": "我们决定先保留夜间模式，因为我每天晚上都会用；不过它目前只支持 Windows，macOS 还没排期。",
+      "checks": {
+        "mustInclude": ["我们决定先保留夜间模式", "因为我每天晚上都会用", "只支持 Windows", "macOS 还没排期"],
+        "mustNotInclude": [],
+        "minRatio": 0.9,
+        "maxRatio": 1.05
+      },
+      "sampleOutput": "我们决定先保留夜间模式，因为我每天晚上都会用；不过它目前只支持 Windows，macOS 还没排期。"
+    }
+  ]
+}
