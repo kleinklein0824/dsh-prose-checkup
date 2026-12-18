@@ -1,6 +1,6 @@
 {
   "name": "dsh-prose-checkup",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "A DeepSeek Harness prose checkup plugin for Chinese writing: local style signals, rewrite briefs, and the bundled zh-de-ai-writing skill.",
   "type": "module",
   "main": "index.js",
@@ -54,8 +54,11 @@
     "@deepseek-ai/cordis": "~4.0.4"
   },
   "scripts": {
-    "check": "node --check index.js && node --check client.js && node --check lib/core.js",
-    "test": "node --test"
+    "check": "node --check index.js && node --check client.js && node --check lib/core.js && node --check eval/run.mjs && node --check eval/scorer.mjs && node --check scripts/verify-pack.mjs",
+    "test": "node --test",
+    "eval:offline": "node eval/run.mjs --offline",
+    "eval:real": "node eval/run.mjs --real",
+    "pack:check": "node scripts/verify-pack.mjs"
   },
   "engines": {
     "node": ">=20"

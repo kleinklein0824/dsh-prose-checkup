@@ -1,6 +1,6 @@
 # 人话 · dsh-prose-checkup
 
-[![tests](https://img.shields.io/badge/tests-33_passing-2f6f4e)](#开发与测试) [![node](https://img.shields.io/badge/node-%3E%3D20-3c873a)](#开发与测试) [![license](https://img.shields.io/badge/license-MIT-555)](#许可)
+[![tests](https://img.shields.io/badge/tests-68_passing-2f6f4e)](#开发与测试) [![node](https://img.shields.io/badge/node-%3E%3D20-3c873a)](#开发与测试) [![license](https://img.shields.io/badge/license-MIT-555)](#许可)
 
 源码与问题反馈：[github.com/kleinklein0824/dsh-prose-checkup](https://github.com/kleinklein0824/dsh-prose-checkup)
 
@@ -21,7 +21,7 @@
 - **两种可调用工具**：`prose_checkup` 返回结构化体检及供模型阅读的文字版；`prose_brief` 返回可复制的改写单。
 - **内置 `zh-de-ai-writing` Skill**：插件挂载时把随包附带的 `SKILL.md` 注册到宿主的 skills 目录（`source: "plugin"`）。即使不打开面板，也可以让 Agent 按这份 Skill 来审校或改写。
 - **显式触发也能接力**：在普通消息开头写 `dsh-prose-checkup`、`prose-checkup`、`zh-de-ai-writing`、`人话体检` 或 `文风体检` 并附上原文，插件会先在本机生成改写单，再把其作为模型可见上下文附加到本轮；也可以直接使用 `/prose-checkup [light|standard|deep] <原文>`。触发只看消息开头，而且只认用户原始消息；正文里随口提到插件名不会触发。
-- **保护内容边界**：围栏代码、行内代码、链接目标、引用块和引号里的引用在有把握时跳过扫描；未闭合的代码围栏把剩余文本当代码保护。统计里会显示跳过了多少处。
+- **保护内容边界**：围栏代码、行内代码、链接目标、引用块和真正用于引用的引语在有把握时跳过扫描；代码与 URL 交错时不会互相吞并，HTML 标签归入代码保护而不是链接，引语不跨空行，短修辞引号仍会被检查。未闭合的代码围栏把剩余文本当代码保护。统计里会显示跳过了多少处。
 
 更多截图见 [`docs/screenshots`](docs/screenshots)：[独立整页](docs/screenshots/04-page-result.png)、[改写单](docs/screenshots/03-brief.png)、[390px 宽独立页](docs/screenshots/05-mobile-page.png)、[入口](docs/screenshots/01-entry.png)。
 
@@ -50,7 +50,7 @@
 
 要求：DeepSeek Harness `0.3.0-rc.3` 上测试通过；Node.js ≥ 20；包声明 `@deepseek-ai/cordis ~4.0.4` 为 peer 依赖，无需在插件仓库里另行安装。
 
-当前采用 MIT 许可，源码在 GitHub 公开维护，可直接作为本地插件安装；尚未发布到 npm。若之后发布包，会在此更新安装方式。
+当前采用 MIT 许可，源码在 GitHub 公开维护，可直接作为本地插件安装；尚未发布到 npm。每个版本同时提供 GitHub Release 的 `v0.2.2` 等标签与打包附件，发布说明见 [`CHANGELOG.md`](CHANGELOG.md)。若之后发布到 npm，会在此更新安装方式。
 
 ### DeepSeek Harness 桌面端
 
@@ -71,7 +71,7 @@ dsh plugin --profile web add "C:\path\to\dsh-prose-checkup"
 
 # 或者先打成包，再安装产物
 npm pack
-dsh plugin --profile web add "C:\path\to\dsh-prose-checkup-0.2.1.tgz"
+dsh plugin --profile web add "C:\path\to\dsh-prose-checkup-0.2.2.tgz"
 ```
 
 目录安装会把本机路径链接进 profile，适合本地开发；tgz 是独立快照，适合分发。安装或更新后，按宿主提示重载插件或重启对应 DSH 服务。卸载、禁用和更新统一走应用内插件管理界面。
@@ -165,7 +165,10 @@ dsh-prose-checkup/
 ├── references/                 # 官方原则提炼、通用语气原则、正反例
 ├── locale/                     # zh / en 面板文案
 ├── docs/                       # 架构说明与本机验证截图
-├── test/                       # node:test 单测、RPC、宿主桩和清单测试
+├── eval/                       # 合成用例、硬约束评分器、离线/真实/重评入口
+├── scripts/                    # npm pack 白名单校验
+├── test/                       # node:test 单测、评测器测试与清单漂移测试
+├── .github/workflows/ci.yml    # Ubuntu / Windows × Node 20 / 22 的 CI
 └── cordis.patch.yml            # DSH bundle 挂载声明
 ```
 
@@ -177,12 +180,39 @@ dsh-prose-checkup/
 # 纯 Node，无构建步骤、无运行时依赖
 npm test
 npm run check
-npm pack --dry-run
+npm run eval:offline
+npm run pack:check
 ```
 
-- `npm test`：目前 33 项通过。覆盖空/超长/非字符串输入、五组规则及重叠优先级、代码/链接/引文保护与未闭合围栏、emoji 的 UTF-16 位置、数字主张不误报、CRLF、确定性、改写单文本、RPC 错误分支、宿主注册桩、Skill frontmatter、显式触发词解析、`agent/pre-step` 注入、`/prose-checkup` 命令，以及“只交改写正文、不得要求依据缺口/删改附注”的提示词与文档契约回归。
-- `npm run check`：对入口、客户端和核心跑 `node --check`。
+- `npm test`：目前 68 项通过。覆盖空/超长/非字符串输入、五组规则及优先级重叠、代码/链接/HTML/引文保护与未闭合围栏、短修辞引号与同句证据边界、公文空转/加粗清单墙/网感口头禅和技术词排除、emoji 的 UTF-16 位置、CRLF、确定性、改写单文本、RPC 错误分支、宿主注册桩、Skill frontmatter、显式触发词解析、`agent/pre-step` 注入、`/prose-checkup` 命令、“只交改写正文、不得要求依据缺口/删改附注”的提示词与文档契约回归、客户端填入状态、评测器正反守卫和 `npm pack` 公开文件白名单。
+- `npm run check`：对入口、客户端、核心、评测脚本和打包校验脚本跑 `node --check`。
+- `npm run eval:offline`：对 6 个合成中文用例检查改写单契约、评分器正反守卫和人工合格样例，不联网、不需要 key；它验证的是工程约束，**不是真实模型质量分数**。
+- `npm run pack:check`：运行 `npm pack --dry-run --json` 并校验白名单，防止私人语气文件、测试、评测、脚本或 CI 文件进入分发包；`files` 白名单、版本、测试徽章和 CHANGELOG 的漂移也有自动测试。
 - 实际验证用了隔离 `DSH_HOME` 里的 DSH `0.3.0-rc.3` web profile 加 Headless Chrome。0.1.0 的 21 项交互断言、0.2.0 的 14 项填入交互断言均通过；显式命令与普通前缀触发在真实会话里生成了合法的 `plugin:dsh-prose-checkup` 上下文，并持久化进 session 事件。隔离环境没有配置模型 API key，因此后续模型请求以 `MISSING_CREDENTIAL` 失败，未验证实际改写质量。0.2.1 修复了插件自身要求追加核查附注的契约矛盾，详见 [`VALIDATION.md`](VALIDATION.md)；模型是否遵守纯正文约束仍需在有凭据时另行验收。
+- `.github/workflows/ci.yml` 在 push 到 `main`、pull request 和手动触发时，于 `ubuntu-latest` / `windows-latest` × Node `20` / `22` 上运行 `npm test`、`npm run check`、`npm run eval:offline` 和 `npm run pack:check`。CI 不访问真实模型。
+
+### 可选的真实模型评测
+
+真实模式**只在你主动运行时**发起网络请求，每个合成用例一次 chat completions 请求，可能产生模型费用；`npm test`、CI 和安装/使用插件都不会自动调用它。默认使用 DeepSeek 的 OpenAI-compatible 接口与 `deepseek-chat`，也可用环境变量改名或改地址：
+
+```powershell
+$env:DEEPSEEK_API_KEY = "你的 key"
+npm run eval:real -- --out eval/results/real.json
+
+# 可选：PROSE_EVAL_API_KEY、PROSE_EVAL_MODEL、PROSE_EVAL_BASE_URL、PROSE_EVAL_TIMEOUT_MS
+# 例如指向别的 OpenAI-compatible 服务：
+$env:PROSE_EVAL_API_KEY = "你的 key"
+$env:PROSE_EVAL_MODEL = "model-name"
+$env:PROSE_EVAL_BASE_URL = "https://example.invalid/v1"
+```
+
+运行前会先拒绝缺少凭据的调用；请求使用 `temperature: 0`、`stream: false`，不自动重试，单个 case 的错误会记入报告并返回非零退出码，key 不写入报告。输出只进 `.gitignore` 忽略的 `eval/results/`。之后可以离线重评保存的原始输出，不再调用模型：
+
+```powershell
+node eval/run.mjs --replay eval/results/real.json --out eval/results/replayed.json
+```
+
+`eval/scorer.mjs` 只检查可机械验证的硬约束——非空、保留必含事实、不带禁词、不带审校附注、长度比例在界内——不是文风分数，也不判断作者。`eval/cases.json` 的 `sampleOutput` 是人工合成样例，仅用于证明“好样例能过、坏样例会被拦住”；真实模式仍依赖用户配置的模型与凭据，本仓库不承诺具体质量分数。
 
 欢迎修 bug、补通用规则、增加测试。改动前读 [`CONTRIBUTING.md`](CONTRIBUTING.md)；尤其不要提交个人语气资料、API key、会话原文或带真实用户信息的截图。
 

@@ -263,3 +263,220 @@ test('formatAnalysis renders findings, protections, truncation and the caveat', 
   assert.match(clean, /不代表作者鉴定/)
   assert.match(formatAnalysis({ ok: false, reason: '读不出来' }), /读不出来/)
 })
+
+test('quotes inside code spans do not swallow following prose', () => {
+  const inline = '先看 `const q = "`; 这个方案能“全面提升”效率，然后输出 "done"。'
+  const inlineResult = analyzeText(inline)
+  assert.deepEqual(
+    inlineResult.findings.map((finding) => finding.ruleId),
+    ['empty-praise'],
+  )
+  assert.equal(inlineResult.findings[0].matched, '全面提升')
+  assert.equal(inlineResult.stats.protected.code, 1)
+  assert.equal(inlineResult.stats.protected.quote, 1)
+
+  const fenced = ['```js', 'const q = "', '```', '这个方案能“赋能”团队，然后输出 "done"。'].join('\n')
+  const fencedResult = analyzeText(fenced)
+  assert.deepEqual(
+    fencedResult.findings.map((finding) => finding.ruleId),
+    ['jargon'],
+  )
+  assert.equal(fencedResult.findings[0].matched, '赋能')
+  assert.equal(fencedResult.stats.protected.code, 1)
+})
+
+test('HTML tags and generic type parameters count as code, not links', () => {
+  const result = analyzeText('泛型 <T> 和 <div>标签</div> 里的“赋能”。')
+  assert.deepEqual(
+    result.findings.map((finding) => finding.ruleId),
+    ['jargon'],
+  )
+  assert.deepEqual(result.stats.protected, { code: 3, link: 0, quote: 0 })
+
+  const afterCode = analyzeText('先写 `<b`，再说 <div>“赋能”</div>。')
+  assert.deepEqual(
+    afterCode.findings.map((finding) => finding.ruleId),
+    ['jargon'],
+  )
+  assert.deepEqual(afterCode.stats.protected, { code: 3, link: 0, quote: 0 })
+})
+
+test('quote protection stays in its paragraph and leaves short rhetorical quotes visible', () => {
+  const crossed = analyzeText(
+    '“这一段引用很长超过十二个字而且跨过了空行继续说赋能\n\n接着往下说还有全面提升”',
+  )
+  assert.deepEqual(
+    crossed.findings.map((finding) => finding.ruleId),
+    ['jargon', 'empty-praise'],
+  )
+  assert.equal(crossed.stats.protected.quote, 0)
+
+  const spacedBlank = analyzeText(
+    '“这一段引用很长超过十二个字而且中间有空行继续说赋能\n \t\n下面还有全面提升”',
+  )
+  assert.deepEqual(
+    spacedBlank.findings.map((finding) => finding.ruleId),
+    ['jargon', 'empty-praise'],
+  )
+  assert.equal(spacedBlank.stats.protected.quote, 0)
+
+  const contained = analyzeText(
+    '“这一段引用很长超过十二个字而且只跨了单行继续说赋能\n继续说完还有全面提升”',
+  )
+  assert.equal(contained.total, 0)
+  assert.equal(contained.stats.protected.quote, 1)
+
+  const cited = analyzeText('他写：「全面提升」；原文写着：“赋能。”')
+  assert.equal(cited.total, 0)
+  assert.equal(cited.stats.protected.quote, 2)
+
+  const rhetorical = analyzeText('这个工具“赋能”团队，还「全面提升」效率。')
+  assert.deepEqual(
+    rhetorical.findings.map((finding) => finding.ruleId),
+    ['jargon', 'empty-praise'],
+  )
+  assert.equal(rhetorical.stats.protected.quote, 0)
+
+  const longQuote = analyzeText('他们把这个叫“赋能组织全面提升效率的万能说法”。')
+  assert.equal(longQuote.total, 0)
+  assert.equal(longQuote.stats.protected.quote, 1)
+})
+
+test('overlap resolution prefers higher-priority inner signals before restoring reading order', () => {
+  const result = analyzeText('提高颠覆性性能；提升全面升级后的体验。')
+  assert.deepEqual(
+    result.findings.map((finding) => [finding.ruleId, finding.matched]),
+    [
+      ['hype', '颠覆性'],
+      ['empty-praise', '全面升级'],
+    ],
+  )
+})
+
+test('local evidence only comes from the current sentence and visible text', () => {
+  const previousSentence = analyzeText('上一轮做了测试并拿到 30% 的结果。这款工具能提升写作效率。')
+  assert.ok(previousSentence.findings.some((finding) => finding.ruleId === 'effect-claim'))
+
+  const url = analyzeText('这款工具能提升写作效率，详见 https://example.com/测试30%。')
+  assert.ok(url.findings.some((finding) => finding.ruleId === 'effect-claim'))
+
+  const code = analyzeText('这款工具能提升写作效率，参见 `测试 30%`。')
+  assert.ok(code.findings.some((finding) => finding.ruleId === 'effect-claim'))
+
+  const measured = analyzeText('这款工具能提升写作效率，实测把初稿时间从 25 分钟缩短到 9 分钟。')
+  assert.equal(measured.findings.some((finding) => finding.ruleId === 'effect-claim'), false)
+})
+
+test('from/to wording is evidence only with a number or an explicit unit', () => {
+  for (const phrase of [
+    '从头到尾',
+    '从零到一',
+    '由浅至深',
+    '从青年到老年',
+    '从今天到明天',
+    '从年初到年底',
+  ]) {
+    const result = analyzeText(`项目${phrase}都很顺利，这款工具能提升写作效率。`)
+    assert.ok(
+      result.findings.some((finding) => finding.ruleId === 'effect-claim'),
+      phrase,
+    )
+  }
+
+  const numeric = analyzeText('这个工具能提升写作效率，响应时间从 2 秒降到 0.8 秒。')
+  assert.equal(numeric.findings.some((finding) => finding.ruleId === 'effect-claim'), false)
+
+  const unitOnly = analyzeText('这个工具能提升写作效率，响应时间从毫秒级降到秒级。')
+  assert.equal(unitOnly.findings.some((finding) => finding.ruleId === 'effect-claim'), false)
+
+  const bareUnits = analyzeText('这个工具能提升写作效率，响应时间从毫秒到微秒。')
+  assert.equal(bareUnits.findings.some((finding) => finding.ruleId === 'effect-claim'), false)
+})
+
+test('flags bureaucratic nominalization without treating every concrete action as empty', () => {
+  const result = analyzeText(
+    '团队进行了系统优化，实现了从追赶到并跑的跨越，发挥了至关重要的作用，奠定了坚实基础，并致力于为用户提供服务。',
+  )
+  assert.deepEqual(
+    result.findings
+      .filter((finding) => finding.ruleId === 'bureaucratic-nominalization')
+      .map((finding) => finding.matched),
+    [
+      '进行了系统优化',
+      '实现了从追赶到并跑的跨越',
+      '发挥了至关重要的作用',
+      '奠定了坚实基础',
+      '致力于为用户提供',
+    ],
+  )
+
+  const more = analyzeText('我们实现了启动流程的优化。')
+  assert.deepEqual(
+    more.findings.map((finding) => finding.ruleId),
+    ['bureaucratic-nominalization'],
+  )
+
+  const concrete = analyzeText('团队改了缓存策略，启动时间从 2 秒降到 0.8 秒。')
+  assert.equal(concrete.total, 0)
+})
+
+test('reports a bold-title list wall only at three consecutive items', () => {
+  const wall = analyzeText('- **速度**：快\n- **稳定**：强\n- **成本**：低')
+  assert.deepEqual(
+    wall.findings.filter((finding) => finding.ruleId === 'bold-list-wall').map((finding) => finding.matched),
+    ['- **速度**：', '- **稳定**：', '- **成本**：'],
+  )
+  assert.equal(wall.byGroup.template, 3)
+
+  const numbered = analyzeText('1. **速度**：快\n2. **稳定**：强\n3. **成本**：低')
+  assert.equal(numbered.findings.filter((finding) => finding.ruleId === 'bold-list-wall').length, 3)
+
+  const interrupted = analyzeText('- **速度**：快\n- **稳定**：强\n普通段落\n- **成本**：低')
+  assert.equal(interrupted.findings.some((finding) => finding.ruleId === 'bold-list-wall'), false)
+
+  const throughCode = analyzeText(
+    '- **速度**：快\n- **稳定**：强\n```text\n代码\n```\n- **成本**：低',
+  )
+  assert.equal(throughCode.findings.some((finding) => finding.ruleId === 'bold-list-wall'), false)
+
+  const twoItems = analyzeText('- **速度**：快\n- **稳定**：强')
+  assert.equal(twoItems.findings.some((finding) => finding.ruleId === 'bold-list-wall'), false)
+})
+
+test('flags internet-persona clichés as conservative stylistic clues', () => {
+  const result = analyzeText('说实话，讲真，懂的都懂，这个方案直接起飞，功能狠狠拿捏。')
+  assert.deepEqual(
+    result.findings
+      .filter((finding) => finding.ruleId === 'internet-persona')
+      .map((finding) => finding.matched),
+    ['说实话', '讲真', '懂的都懂', '直接起飞', '狠狠拿捏'],
+  )
+  assert.equal(analyzeText('他讲真话，也给出了具体数据。').total, 0)
+})
+
+test('avoids technical and statistical uses of degree words', () => {
+  const technical = analyzeText(
+    '论文报告了显著性检验、统计学显著差异和统计上显著的结果，并用极大似然估计和极大团；深度学习、深度克隆、深度优先搜索、深度缓冲、深度检测、深度思考和深度图都用到了。',
+  )
+  assert.equal(
+    technical.findings.filter((finding) => finding.ruleId === 'hollow-degree').length,
+    0,
+  )
+
+  const puff = analyzeText('效果显著，需要深度打磨。')
+  assert.deepEqual(
+    puff.findings.filter((finding) => finding.ruleId === 'hollow-degree').map((finding) => finding.matched),
+    ['显著', '深度'],
+  )
+})
+
+test('contrast templates do not run across a semicolon', () => {
+  const semicolon = analyzeText('问题不是性能不足；而是配置写错了。')
+  assert.equal(semicolon.findings.some((finding) => finding.ruleId === 'contrast-template'), false)
+
+  const comma = analyzeText('问题不是性能不足，而是配置写错了。')
+  assert.deepEqual(
+    comma.findings.map((finding) => finding.ruleId),
+    ['contrast-template'],
+  )
+})

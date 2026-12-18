@@ -5,6 +5,8 @@ node_modules/
 Thumbs.db
 __pycache__/
 coverage/
+# Real-model evaluations are opt-in and may contain user-like text or cost data.
+eval/results/
 # Local voice calibration is private and never published or packed.
 references/voice-profile.local.md
 .local/

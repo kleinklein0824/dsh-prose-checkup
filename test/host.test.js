@@ -5,7 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { apply, inject, name, RPC_PATH } from '../index.js'
-import { MAX_TEXT_CHARS } from '../lib/core.js'
+import { MAX_TEXT_CHARS, VERSION } from '../lib/core.js'
 
 function createHost() {
   const state = {
@@ -156,7 +156,7 @@ test('route health is POST-only, JSON, no-store and same-origin checked', async 
   assert.deepEqual(await health.json(), {
     ok: true,
     plugin: 'dsh-prose-checkup',
-    version: '0.2.1',
+        version: VERSION,
     maxTextChars: MAX_TEXT_CHARS,
   })
 

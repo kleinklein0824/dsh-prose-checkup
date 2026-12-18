@@ -249,10 +249,15 @@ window.__ModuleLoader__.load({
     }
 
     function activeLanguage(props) {
-      const locale = props && props.locale
-      const active = String(
-        (locale && typeof locale.getLocale === 'function' ? locale.getLocale()?.active : '') || '',
-      )
+      let active = ''
+      try {
+        const locale = props && props.locale
+        active = String(
+          (locale && typeof locale.getLocale === 'function' ? locale.getLocale()?.active : '') || '',
+        )
+      } catch {
+        active = ''
+      }
       return active.slice(0, 2).toLowerCase() === 'en' ? 'en' : 'zh'
     }
 
@@ -280,6 +285,24 @@ window.__ModuleLoader__.load({
         const value = dict()[key] || key
         return vars ? fill(value, vars) : value
       }
+    }
+
+    /**
+     * Decide what a fill click should do without touching React or the
+     * composer. A non-empty, different draft always needs a second click, and
+     * the confirmation is bound to the exact draft text that was shown.
+     */
+    function planFillAction(state) {
+      const prompt = state && typeof state.prompt === 'string' ? state.prompt : ''
+      const liveDraft = state && typeof state.liveDraft === 'string' ? state.liveDraft : ''
+      if (!prompt) return { type: 'fail' }
+      if (!state.canFill) return { type: 'unavailable' }
+      if (liveDraft === prompt) return { type: 'filled', close: true }
+      if (liveDraft.trim() !== '') {
+        const alreadyConfirmed = state.fillState === 'confirm' && state.confirmedDraft === liveDraft
+        if (!alreadyConfirmed) return { type: 'confirm', confirmDraft: liveDraft }
+      }
+      return { type: 'apply' }
     }
 
     /* --------------------------------------------------------------- glyph */
@@ -760,29 +783,33 @@ window.__ModuleLoader__.load({
 
       function fillIntoComposer() {
         const prompt = brief && typeof brief.prompt === 'string' ? brief.prompt : ''
-        if (!prompt) {
+        const decision = planFillAction({
+          prompt,
+          canFill,
+          liveDraft,
+          fillState,
+          confirmedDraft: confirmDraftRef.current,
+        })
+        if (decision.type === 'fail') {
           setFillState('fail')
           return
         }
-        if (!canFill) {
+        if (decision.type === 'unavailable') {
           setFillState('unavailable')
           return
         }
-        if (liveDraft === prompt) {
+        if (decision.type === 'filled') {
+          confirmDraftRef.current = null
           setFillState('filled')
-          if (typeof onClose === 'function') onClose()
+          if (decision.close && typeof onClose === 'function') onClose()
           return
         }
-        // Replacing a non-empty composer draft is destructive, so it always
-        // takes a second explicit click. If the draft changes in between, ask
-        // again for the new text instead of overwriting something unreviewed.
-        if (draftHasText) {
-          const alreadyConfirmed = fillState === 'confirm' && confirmDraftRef.current === liveDraft
-          if (!alreadyConfirmed) {
-            confirmDraftRef.current = liveDraft
-            setFillState('confirm')
-            return
-          }
+        if (decision.type === 'confirm') {
+          // Replacing a non-empty composer draft is destructive. The snapshot
+          // makes a changed draft ask again instead of using stale consent.
+          confirmDraftRef.current = decision.confirmDraft
+          setFillState('confirm')
+          return
         }
         try {
           inputActions.setDraft(prompt)

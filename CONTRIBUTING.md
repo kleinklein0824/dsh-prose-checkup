@@ -10,9 +10,12 @@
   ```powershell
   npm test
   npm run check
-  npm pack --dry-run
+  npm run eval:offline
+  npm run pack:check
   ```
 
+- `npm run eval:real` 会按合成用例调用真实模型、可能产生费用，必须由贡献者显式提供自己的 API key 才运行；普通测试、CI、提交前检查都不调用它。不要把真实模型输出、key 或 `eval/results/` 提交进仓库。
+- 版本号、CHANGELOG 标题、README 的测试徽章与示例版本、VALIDATION 的计数、`package.json` 的 `files` 白名单都有自动漂移断言；改其中一处时同步其余文档，不要靠放宽断言绕过。
 - 真实 DSH 中验收 UI 时，优先用临时 `DSH_HOME` 起一个隔离的 web profile；不要拿真实用户数据或桌面 profile 做破坏性测试。测试端口用 `--port 0` 或专用端口，并给临时目录写服务的 URL/token 留好清理边界，不要提交到仓库。
 
 ## 改规则时
@@ -21,7 +24,7 @@
 2. 至少补一个会命中的真例句和一个不应命中的边界句；若改动重叠优先级、位置或保护逻辑，补对应的回归测试。
 3. 规则提示要说“可能”“可留意”，不能把效果/属性主张直接判成假话或 AI 写作。涉及引用、代码、链接、数字和否定时尤其保守。
 4. 只在 `client.js` 里重做展示，不要把一份扫描逻辑复制到客户端。
-5. 用户可见文案同时改 `locale/zh.json` 与 `locale/en.json`；`npm test` 会检查键集合一致。
+5. 用户可见文案同时改 `locale/zh.json` 与 `locale/en.json`，并同步 `client.js` 顶部内嵌的 `NESTED` 字典；`npm test` 会检查键集合和三份字典逐值一致。
 
 ## 改改写单、Skill 或示例时
 
