@@ -7,7 +7,7 @@
  * inside an explicit, fixture-owned band.
  */
 
-const META_SPEECH = [
+export const META_SPEECH = [
   ['依据缺口', /依据缺口/u],
   ['未保留/删改说明', /(?:未保留|删除了什么|删掉了什么|删改说明)/u],
   ['审校旁白', /(?:原文称|作者认为|原文未提供|原文没有提供|原文并没有提供)/u],

@@ -331,7 +331,7 @@ test('pre-step keeps the 2500-char boundary self-contained and long review notic
   assert.doesNotMatch(reviewNotice.content[0].text, /<source_text>/)
   assert.match(reviewNotice.content[0].text, /逐条审校单/)
   assert.match(reviewNotice.content[0].text, /原句 → 问题 → 建议改法或需补充的依据/)
-  assert.match(reviewNotice.content[0].text, /不擅自输出改写全文/)
+  assert.match(reviewNotice.content[0].text, /末尾按单中指定的固定标题附完整、可直接复制的围栏代码块成稿/)
   assert.match(reviewNotice.source.summary, /审校单/)
   assert.match(reviewNotice.source.summary, /引用上一条用户消息，原文不重复/)
 
@@ -370,7 +370,7 @@ test('pre-step carries a review brief and its itemized contract without switchin
   assert.match(notice.source.summary, /审校单/)
   assert.ok(notice.content[0].text.includes(buildBrief('值得注意的是，原文。', 'deep', { mode: 'review' }).prompt))
   assert.match(notice.content[0].text, /逐条审校单/)
-  assert.match(notice.content[0].text, /不擅自输出改写全文/)
+  assert.match(notice.content[0].text, /末尾按单中指定的固定标题附完整、可直接复制的围栏代码块成稿/)
   assert.match(notice.content[0].text, /原句 → 问题 → 建议改法或需补充的依据/)
 })
 

@@ -81,32 +81,32 @@ window.__ModuleLoader__.load({
           "light": "轻修",
           "standard": "标准",
           "deep": "深改",
-          "lightHint": "只动最明显的套话，保住原结构。",
-          "standardHint": "删模板和空评价，重写机械句。",
-          "deepHint": "可重搭结构，细节与边界一个都不能丢。"
+          "lightHint": "只动最明显的套话；事实、细节和原意不变，长短看内容。",
+          "standardHint": "删模板、空评价和机械句；先保事实、限定与语气，不靠删内容求短。",
+          "deepHint": "可重组结构与说法，按场景定语气；细节、条件和立场一个都不能丢。"
         },
         "mode": {
           "label": "交付形态",
           "rewrite": "改写（纯正文）",
-          "review": "审校（逐条建议）",
+          "review": "审校＋可复制定稿",
           "rewriteHint": "只交付改写后的正文，不加附注。",
-          "reviewHint": "按“原句 → 问题 → 建议改法或需补充的依据”逐条给建议，不擅自输出改写全文。"
+          "reviewHint": "逐条给建议，末尾附完整、可直接复制的成稿；同样保真，不靠删内容求短。"
         },
         "context": {
-          "label": "场景说明（可选）",
-          "placeholder": "例如：发在小红书，读者是刚入门的运营；想保留一点克制的口语感。",
-          "hint": "只作语气与取舍参考，不覆盖事实和规则。"
+          "label": "场景说明与编辑要求（可选）",
+          "placeholder": "例如：改成家长能看懂的科普；这轮只改开头，别加新数据。",
+          "hint": "用于确定语气、取舍与本轮改动；事实与保真规则仍优先。"
         },
         "action": {
           "check": "体检这段文字",
           "recheck": "重新体检",
           "checking": "正在体检…",
           "brief": "带走改写单",
-          "briefReview": "带走审校单",
+          "briefReview": "带走审校＋定稿单",
           "briefing": "正在生成…",
           "back": "返回体检",
           "copy": "复制改写单",
-          "copyReview": "复制审校单",
+          "copyReview": "复制审校＋定稿单",
           "copyAgain": "再复制一次",
           "fill": "填入输入框",
           "fillAndClose": "填入并关闭",
@@ -142,10 +142,10 @@ window.__ModuleLoader__.load({
         },
         "brief": {
           "heading": "给 DeepSeek 的改写单",
-          "headingReview": "给 DeepSeek 的审校单",
+          "headingReview": "给 DeepSeek 的审校＋定稿单",
           "intro": "它会带上这份体检、力度和原文。发出去之前，你可以先看一眼。",
-          "warning": "原样保留：数字、条件、否定、引用、代码和链接。原文没有的数据，不补。",
-          "warningReview": "审校单只列问题与建议改法或需补充的依据；不擅自改写全文，也不补造原文没有的证据。",
+          "warning": "原样保留：数字、条件、否定、引用、代码和链接；删改后对照原文复核，缺失细节不补造。",
+          "warningReview": "逐条建议后附完整可复制全文，定稿同样守全部保真边界；不靠删内容求短，也不补造原文没有的证据。",
           "copied": "已复制。回到会话输入框，粘贴并发给 DeepSeek。",
           "copyFallback": "浏览器没让写剪贴板。已选中全文，请按 Ctrl+C / ⌘C。",
           "copyFail": "复制失败，请手动选中文本复制。",
@@ -154,15 +154,15 @@ window.__ModuleLoader__.load({
           "filled": "已填入当前对话的输入框。可以继续编辑，再发送。",
           "fillConfirm": "输入框里已有草稿。再点一次「覆盖草稿并填入」会替换它。",
           "fillUnavailable": "当前没有可用的对话输入框。请从输入框旁打开「人话体检」，或先复制改写单。",
-          "fillUnavailableReview": "当前没有可用的对话输入框。请从输入框旁打开「人话体检」，或先复制审校单。",
+          "fillUnavailableReview": "当前没有可用的对话输入框。请从输入框旁打开「人话体检」，或先复制审校＋定稿单。",
           "fillFail": "没能写入输入框，请先复制改写单。",
-          "fillFailReview": "没能写入输入框，请先复制审校单。",
-          "contextLabel": "补充语境（如：发给客户的邮件 / 技术文档）",
-          "contextPlaceholder": "可选：用途、读者、语气或发布平台",
+          "fillFailReview": "没能写入输入框，请先复制审校＋定稿单。",
+          "contextLabel": "补充场景与编辑要求",
+          "contextPlaceholder": "可选：用途、读者、语气、结构，或这轮想改的地方",
           "controlsHint": "调整力度或补充语境后，可在本页刷新。",
           "dirty": "设置已更改，刷新后更新当前单子。",
           "refresh": "刷新改写单",
-          "refreshReview": "刷新审校单",
+          "refreshReview": "刷新审校＋定稿单",
           "refreshing": "正在刷新…"
         },
         "common": {
@@ -215,30 +215,30 @@ window.__ModuleLoader__.load({
           "deep": "Deep",
           "lightHint": "Touch only the clearest filler and keep the structure.",
           "standardHint": "Remove templates and empty praise; rewrite mechanical sentences.",
-          "deepHint": "Restructure freely, but keep every detail and boundary."
+          "deepHint": "Restructure if needed and match the tone to the setting; keep every detail, condition and position."
         },
         "mode": {
           "label": "Delivery",
           "rewrite": "Rewrite (prose only)",
-          "review": "Review (itemized)",
+          "review": "Review + copy-ready final",
           "rewriteHint": "Deliver only the rewritten prose, with no notes around it.",
-          "reviewHint": "Give itemized notes as “original → issue → suggested fix or missing evidence”; do not rewrite the whole text."
+          "reviewHint": "Give itemized notes, then a complete copy-ready final; keep every fact and boundary."
         },
         "context": {
-          "label": "Context (optional)",
-          "placeholder": "e.g. A Xiaohongshu post for junior operations folks; keep a touch of restrained spoken tone.",
-          "hint": "Used only to gauge tone and trade-offs; it never overrides facts or the rules."
+          "label": "Setting & editing request (optional)",
+          "placeholder": "e.g. Rewrite for parents new to the topic; this round, change only the opening and add no data.",
+          "hint": "Sets tone, trade-offs and this round’s changes; fidelity rules still win."
         },
         "action": {
           "check": "Check this text",
           "recheck": "Check again",
           "checking": "Checking…",
           "brief": "Build rewrite brief",
-          "briefReview": "Build review brief",
+          "briefReview": "Build review + final brief",
           "briefing": "Preparing…",
           "back": "Back to checkup",
           "copy": "Copy rewrite brief",
-          "copyReview": "Copy review brief",
+          "copyReview": "Copy review + final brief",
           "copyAgain": "Copy again",
           "fill": "Put in composer",
           "fillAndClose": "Put in composer & close",
@@ -276,8 +276,8 @@ window.__ModuleLoader__.load({
           "heading": "Rewrite brief for DeepSeek",
           "headingReview": "Review brief for DeepSeek",
           "intro": "It carries the checkup, the strength and the original text. Read it once before sending.",
-          "warning": "Keep numbers, conditions, negations, quotations, code and links intact. Never invent missing data.",
-          "warningReview": "The review only lists issues and suggested fixes or missing evidence; it does not rewrite the whole text or invent evidence.",
+          "warning": "Keep numbers, conditions, negations, quotations, code and links intact. Check the rewrite against the source; never invent missing details.",
+          "warningReview": "The notes are followed by a complete copy-ready final under the same fidelity rules: no cutting for brevity, no invented evidence.",
           "copied": "Copied. Go back to the composer, paste, and send it to DeepSeek.",
           "copyFallback": "The browser blocked the clipboard. The full text is selected: press Ctrl+C / ⌘C.",
           "copyFail": "Copy failed. Select the text and copy it manually.",
@@ -286,15 +286,15 @@ window.__ModuleLoader__.load({
           "filled": "Added to the current composer. You can keep editing before sending.",
           "fillConfirm": "The composer already has a draft. Click “Replace draft & put it in” once more to replace it.",
           "fillUnavailable": "There is no current composer on this screen. Open “Plain speech” beside the composer, or copy the brief first.",
-          "fillUnavailableReview": "There is no current composer on this screen. Open “Plain speech” beside the composer, or copy the review brief first.",
+          "fillUnavailableReview": "There is no current composer on this screen. Open “Plain speech” beside the composer, or copy the review + final brief first.",
           "fillFail": "Could not write to the composer. Copy the rewrite brief instead.",
-          "fillFailReview": "Could not write to the composer. Copy the review brief instead.",
-          "contextLabel": "Extra context (e.g. a client email / technical docs)",
-          "contextPlaceholder": "Optional: purpose, reader, tone or platform",
+          "fillFailReview": "Could not write to the composer. Copy the review + final brief instead.",
+          "contextLabel": "Setting & editing request",
+          "contextPlaceholder": "Optional: purpose, reader, tone, structure or what to change this round",
           "controlsHint": "Adjust strength or add context, then refresh on this page.",
           "dirty": "Settings changed. Refresh to update this brief.",
           "refresh": "Refresh rewrite brief",
-          "refreshReview": "Refresh review brief",
+          "refreshReview": "Refresh review + final brief",
           "refreshing": "Refreshing…"
         },
         "common": {

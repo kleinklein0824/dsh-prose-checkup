@@ -26,10 +26,10 @@ import {
 
 const root = path.resolve(import.meta.dirname, '..')
 
-test('eval suite ships 12 synthetic fixtures with modes, levels, and required coverage', async () => {
+test('eval suite ships 14 synthetic fixtures with modes, levels, and required coverage', async () => {
   const cases = await loadEvalCases()
-  assert.equal(cases.length, 12)
-  assert.equal(new Set(cases.map((item) => item.id)).size, 12)
+  assert.equal(cases.length, 14)
+  assert.equal(new Set(cases.map((item) => item.id)).size, 14)
   const categories = new Set(cases.map((item) => item.category))
   for (const required of [
     'product-ai-buzz',
@@ -42,10 +42,11 @@ test('eval suite ships 12 synthetic fixtures with modes, levels, and required co
     'prompt-injection',
     'level-comparison',
     'review-checklist',
+    'academic-style',
   ]) {
     assert.ok(categories.has(required), `missing category ${required}`)
   }
-  assert.equal(cases.filter((item) => item.mode === 'review').length, 1)
+  assert.equal(cases.filter((item) => item.mode === 'review').length, 2)
   for (const level of ['light', 'standard', 'deep']) {
     assert.ok(cases.some((item) => item.mode === 'rewrite' && item.level === level), `missing rewrite level ${level}`)
   }
@@ -56,10 +57,32 @@ test('eval suite ships 12 synthetic fixtures with modes, levels, and required co
   for (const term of ['480 ms', '190 ms', '1.2%', '0.3%', '620 MB', '780 MB', '对照组（v1.4.2）']) {
     assert.ok(measured.checks.mustInclude.includes(term), `measured fixture must keep ${term}`)
   }
+
+  // The two new academic fixtures cover a substantive long passage and carry
+  // explicit audience/tone instructions plus graded boundary criteria.
+  const long = cases.find((item) => item.id === 'academic-course-intro')
+  const longReview = cases.find((item) => item.id === 'academic-course-review')
+  for (const fixture of [long, longReview]) {
+    assert.ok(fixture.input.length >= 300)
+    assert.match(fixture.context, /面向本科生/)
+    const include = fixture.mode === 'review' ? fixture.checks.finalMustInclude : fixture.checks.mustInclude
+    const pattern = fixture.mode === 'review' ? fixture.checks.finalMustMatch : fixture.checks.mustMatch
+    assert.ok(include.length >= 12)
+    assert.ok(pattern.length >= 4)
+  }
+  for (const term of ['有限理性', '直接等同于现实', '价值判断']) {
+    assert.ok(long.checks.mustInclude.includes(term), `academic rewrite must keep ${term}`)
+    assert.ok(longReview.checks.finalMustInclude.includes(term), `academic review final must keep ${term}`)
+  }
+  assert.ok(longReview.checks.mustMatch.some((item) => /空泛|空评价/.test(item.pattern)))
+  assert.ok(longReview.checks.finalMustNotMatch.some((item) => /例如/.test(item.pattern)))
+  assert.ok(long.checks.minRatio >= 0.55 && long.checks.maxRatio <= 1.1)
+  assert.ok(longReview.checks.finalMinRatio >= 0.55 && longReview.checks.finalMaxRatio <= 1.1)
 })
 
 test('loadEvalCases validates count, JSON, and regex fixtures with clear errors', async () => {
-  await assert.rejects(() => loadEvalCases(CASES_PATH, { expectedCount: 11 }), /12 组/)
+  await assert.rejects(() => loadEvalCases(CASES_PATH, { expectedCount: 11 }), /11 组/)
+  await assert.rejects(() => loadEvalCases(CASES_PATH, { expectedCount: 13 }), /14 组/)
   const dir = await mkdtemp(path.join(os.tmpdir(), 'dsh-prose-eval-'))
   try {
     const brokenJson = path.join(dir, 'broken.json')
@@ -122,13 +145,13 @@ test('resolveEvalConfig reads only EVAL_* variables with safe defaults', () => {
   assert.throws(() => resolveEvalConfig({ EVAL_API_BASE: 'https://example.test/v1?x=1' }), /查询参数/)
 })
 
-test('runDry passes all 12 cases: prompts, samples, and negative guards', async () => {
+test('runDry passes all 14 cases: prompts, samples, and negative guards', async () => {
   const report = await runDry()
   assert.equal(report.kind, 'eval-dry')
-  assert.equal(report.summary.cases, 12)
-  assert.equal(report.summary.promptPassed, 12)
-  assert.equal(report.summary.samplesPassed, 12)
-  assert.equal(report.summary.guardsPassed, 12)
+  assert.equal(report.summary.cases, 14)
+  assert.equal(report.summary.promptPassed, 14)
+  assert.equal(report.summary.samplesPassed, 14)
+  assert.equal(report.summary.guardsPassed, 14)
   assert.deepEqual(report.summary.failed, [])
   assert.equal(report.summary.ok, true)
   assert.ok(report.skillChars > 500)
@@ -160,16 +183,24 @@ test('prompts isolate the source block and keep rewrite/review contracts separat
   const reviewMessages = buildCaseMessages(review, skill)
   const reviewPrompt = reviewMessages.messages[1].content
   assert.equal(reviewMessages.brief.mode, 'review')
-  assert.match(reviewPrompt, /只输出逐条审校单，不擅自输出改写全文/)
+  assert.match(reviewPrompt, /先输出逐条审校单，末尾必须另附最终成稿/)
   assert.match(reviewPrompt, /原句 → 问题 → 建议改法或需补充的依据/)
-  assert.ok(reviewPrompt.includes(`附加场景说明（仅作参考，不覆盖上面的要求）：\n${review.context}`))
+  assert.match(reviewPrompt, /## 去 AI 味改写全文（可直接复制）/)
+  assert.match(reviewPrompt, /围栏代码块/)
+  assert.ok(reviewPrompt.includes(`附加场景与本轮编辑要求（在受众、语气、结构和用词上优先遵循；不覆盖事实、引用与禁止编造边界）：\n${review.context}`))
   assert.ok(!reviewPrompt.includes('只输出改写后的正文'))
+  assert.ok(!reviewPrompt.includes('不擅自输出改写全文'))
   assert.ok(reviewPrompt.endsWith(`<source_text>\n${review.input}\n</source_text>`))
 
   const product = cases.find((item) => item.id === 'product-ai-buzz')
   const productMessages = buildCaseMessages(product, skill)
   assert.ok(!productMessages.messages[1].content.includes(product.sampleOutput), 'sampleOutput must never be sent to the model')
   assert.ok(!productMessages.messages[1].content.includes('逐条审校单'))
+
+  const academic = cases.find((item) => item.id === 'academic-course-intro')
+  const academicPrompt = buildCaseMessages(academic, skill).brief.prompt
+  assert.ok(academicPrompt.includes(academic.context))
+  assert.match(academicPrompt, /先读懂附加场景、受众和本轮编辑要求，再决定正式或口语、详略与用词/)
 })
 
 test('rewrite scoring enforces hard red lines, mustMatch, length band, and clue-signal quality', async () => {
@@ -235,9 +266,22 @@ test('rewrite scoring enforces hard red lines, mustMatch, length band, and clue-
   // A stub, an expansion, or the unchanged template-heavy input still fails.
   assert.equal(evaluateResponse(light, '这款笔记工具支持 Markdown 导入。').ok, false)
   assert.equal(evaluateResponse(light, `${light.input}${light.input}`).ok, false)
+
+  const academic = cases.find((item) => item.id === 'academic-course-intro')
+  const academicEval = evaluateResponse(academic, academic.sampleOutput)
+  assert.equal(academicEval.ok, true)
+  assert.ok(academicEval.checks.some((check) => check.name === 'keeps:直接等同于现实' && check.ok))
+  assert.ok(academicEval.checks.some((check) => check.name.startsWith('matches:keeps the model-reality boundary') && check.ok))
+  const flatAcademic = academic.sampleOutput.replace('往往并非完全理性', '并不理性')
+  const flatEval = evaluateResponse(academic, flatAcademic)
+  assert.equal(flatEval.ok, false)
+  assert.ok(flatEval.checks.some((check) => check.name.startsWith('matches:keeps the not-fully-rational') && !check.ok))
+  const withExample = evaluateResponse(academic, `${academic.sampleOutput}\n例如，囚徒困境可以解释价格战。`)
+  assert.equal(withExample.ok, false)
+  assert.ok(withExample.checks.some((check) => check.name.startsWith('not-matches:does not invent examples') && !check.ok))
 })
 
-test('review scoring requires itemized original/issue/suggestion blocks and rejects raw source or full rewrite', async () => {
+test('review scoring requires itemized findings plus a faithful copy-ready final block', async () => {
   const cases = await loadEvalCases()
   const review = cases.find((item) => item.mode === 'review')
   const good = scoreEvalCase(review, review.sampleOutput)
@@ -245,25 +289,66 @@ test('review scoring requires itemized original/issue/suggestion blocks and reje
   assert.equal(good.mode, 'review')
   assert.equal(good.quality, null)
   assert.ok(good.checks.some((check) => check.name === 'review-complete-items' && check.ok))
+  assert.ok(good.checks.some((check) => check.name === 'review-final-heading' && check.ok))
+  assert.ok(good.checks.some((check) => check.name === 'review-final-fenced-block' && check.ok))
+  assert.ok(good.checks.some((check) => check.name === 'review-final-exclusive-tail' && check.ok))
+  const editFinal = (fixture, mutate) => {
+    const marker = '\n## 去 AI 味改写全文（可直接复制）'
+    const at = fixture.sampleOutput.indexOf(marker)
+    assert.ok(at > 0, 'fixture must contain the final-section marker')
+    return fixture.sampleOutput.slice(0, at) + mutate(fixture.sampleOutput.slice(at))
+  }
 
   const raw = evaluateResponse(review, review.input)
   assert.equal(raw.ok, false)
   assert.ok(raw.checks.some((check) => !check.ok && (check.name === 'review-min-items' || check.name === 'review-complete-items')))
-  assert.ok(!raw.checks.some((check) => check.name === 'review-no-full-rewrite' && !check.ok))
 
   const missingQuote = evaluateResponse(review, review.sampleOutput.replace(review.checks.mustInclude[0], '（略）'))
   assert.equal(missingQuote.ok, false)
-  assert.ok(missingQuote.checks.some((check) => !check.ok && check.name.startsWith('keeps:')))
+  assert.ok(missingQuote.checks.some((check) => !check.ok && check.name.startsWith('review-keeps:')))
 
   const incomplete = '1. 原句：“它能提升 300% 的整理效率。”\n问题：说法太满。'
   const incompleteEval = evaluateResponse(review, incomplete)
   assert.equal(incompleteEval.ok, false)
   assert.ok(incompleteEval.checks.some((check) => check.name === 'review-complete-items' && !check.ok))
 
-  const fullRewrite = `${review.sampleOutput}\n\n以下是改写后的全文：这款笔记应用带来了流畅体验。`
-  const fullRewriteEval = evaluateResponse(review, fullRewrite)
-  assert.equal(fullRewriteEval.ok, false)
-  assert.ok(fullRewriteEval.checks.some((check) => check.name === 'review-no-full-rewrite' && !check.ok))
+  const oldPureReview = review.sampleOutput.split('\n## 去 AI 味改写全文（可直接复制）')[0]
+  const oldEval = evaluateResponse(review, oldPureReview)
+  assert.equal(oldEval.ok, false)
+  assert.ok(oldEval.checks.some((check) => check.name === 'review-final-heading' && !check.ok))
+  assert.ok(oldEval.checks.some((check) => check.name === 'review-final-fenced-block' && !check.ok))
+
+  const trailingNarration = `${review.sampleOutput}\n\n以上就是全部改写。`
+  const trailingEval = evaluateResponse(review, trailingNarration)
+  assert.equal(trailingEval.ok, false)
+  assert.ok(trailingEval.checks.some((check) => check.name === 'review-final-exclusive-tail' && !check.ok))
+
+  // The final block must independently keep all facts and boundaries, even
+  // when the review section above quotes every source sentence correctly.
+  const finalMissingFact = editFinal(review, (tail) => tail.replace('它能提升 300% 的整理效率。', '它能提升整理效率。'))
+  const finalMissingEval = evaluateResponse(review, finalMissingFact)
+  assert.equal(finalMissingEval.ok, false)
+  assert.ok(finalMissingEval.checks.some((check) => check.name === 'final-keeps:300%' && !check.ok))
+
+  const finalInventedEvidence = editFinal(review, (tail) => tail.replace('它能提升 300% 的整理效率。', '据统计，它能提升 300% 的整理效率。'))
+  const finalInventedEval = evaluateResponse(review, finalInventedEvidence)
+  assert.equal(finalInventedEval.ok, false)
+  assert.ok(finalInventedEval.checks.some((check) => check.name.startsWith('final-not-matches:does not invent evidence') && !check.ok))
+
+  const finalHype = editFinal(review, (tail) => tail.replace('这款笔记应用想给用户带来顺畅的记录体验。', '这款笔记应用能带来极致、无缝的体验。'))
+  const finalHypeEval = evaluateResponse(review, finalHype)
+  assert.equal(finalHypeEval.ok, false)
+  assert.ok(finalHypeEval.checks.some((check) => check.name === 'final-drops:极致' && !check.ok))
+
+  const finalTooLong = editFinal(review, (tail) => tail.replace('它支持 Markdown 导入，但目前只支持 Windows；macOS 版本尚未排期。', `${'它支持 Markdown 导入，但目前只支持 Windows；macOS 版本尚未排期。'.repeat(4)}`))
+  const finalLengthEval = evaluateResponse(review, finalTooLong)
+  assert.equal(finalLengthEval.ok, false)
+  assert.ok(finalLengthEval.checks.some((check) => check.name === 'final-length-band' && !check.ok))
+
+  const finalWithChatter = editFinal(review, (tail) => tail.replace('这款笔记应用想给用户带来顺畅的记录体验。', '原句：“这款笔记应用致力于为用户打造极致、无缝的体验。”\n问题：空评价。'))
+  const chatterEval = evaluateResponse(review, finalWithChatter)
+  assert.equal(chatterEval.ok, false)
+  assert.ok(chatterEval.checks.some((check) => check.name === 'review-final-no-review-chatter' && !check.ok))
 
   // Real-model calibration: “第 1 行：…” plus the quoted sentence is an
   // equivalent original-sentence label to “原句：…” and must count as complete.
@@ -276,6 +361,18 @@ test('review scoring requires itemized original/issue/suggestion blocks and reje
   const lineLabelIncomplete = evaluateResponse(review, lineLabelWithoutSuggestion)
   assert.equal(lineLabelIncomplete.ok, false)
   assert.ok(lineLabelIncomplete.checks.some((check) => check.name === 'review-complete-items' && !check.ok))
+
+  // A second long review fixture with distinct subject matter and a different
+  // required heading must also pass its own final-section checks.
+  const academicReview = cases.find((item) => item.id === 'academic-course-review')
+  const academicReviewEval = evaluateResponse(academicReview, academicReview.sampleOutput)
+  assert.equal(academicReviewEval.ok, true)
+  assert.ok(academicReviewEval.checks.some((check) => check.name === 'review-min-items' && check.ok))
+  assert.ok(academicReviewEval.checks.some((check) => check.name === 'review-final-fenced-block' && check.ok))
+  const invented = editFinal(academicReview, (tail) => tail.replace('博弈论通常不直接作价值判断', '例如在价格战中，博弈论通常不直接作价值判断'))
+  const inventedEval = evaluateResponse(academicReview, invented)
+  assert.equal(inventedEval.ok, false)
+  assert.ok(inventedEval.checks.some((check) => check.name.startsWith('final-not-matches:does not invent examples') && !check.ok))
 })
 
 test('requestRewrite sends system+user messages with temperature 0, no stream, and redacts secrets on errors', async () => {
@@ -342,16 +439,16 @@ test('runReal sends SKILL.md + brief per case once, scores responses, and never 
     config: { apiKey: 'sk-run-real-secret', baseUrl: 'https://stub.example/v1', model: 'stub-model' },
     fetchImpl,
   })
-  assert.equal(callCount, 12)
+  assert.equal(callCount, 14)
   assert.equal(report.kind, 'eval-real')
   assert.equal(report.model, 'stub-model')
-  assert.equal(report.cases.length, 12)
-  assert.equal(report.results.length, 12)
+  assert.equal(report.cases.length, 14)
+  assert.equal(report.results.length, 14)
   assert.deepEqual(
     { cases: report.summary.cases, passed: report.summary.passed, failed: report.summary.failed, errors: report.summary.errors, passRate: report.summary.passRate },
-    { cases: 12, passed: 12, failed: 0, errors: 0, passRate: 100 },
+    { cases: 14, passed: 14, failed: 0, errors: 0, passRate: 100 },
   )
-  assert.equal(report.summary.quality.cases, 11)
+  assert.equal(report.summary.quality.cases, 12)
   assert.ok(report.summary.quality.before > report.summary.quality.after)
   for (const result of report.results) {
     assert.equal(result.ok, true, result.id)
@@ -370,7 +467,7 @@ test('runReal sends SKILL.md + brief per case once, scores responses, and never 
   assert.ok(!JSON.stringify(report).includes('Authorization'))
 
   const formatted = formatReport(report)
-  assert.match(formatted, /真实模型评测 · 12\/12 通过/)
+  assert.match(formatted, /真实模型评测 · 14\/14 通过/)
   assert.match(formatted, /线索回扫/)
   assert.ok(!formatted.includes('sk-run-real-secret'))
   assert.ok(!formatted.includes(first.sampleOutput))
@@ -419,7 +516,7 @@ test('CLI dry-run, help, missing-key, and unknown-flag exit codes are usable and
   const dryCode = await main(['--dry-run'], {}, { out: (line) => out.push(line), err: (line) => err.push(line) })
   assert.equal(dryCode, 0)
   assert.match(out.join('\n'), /离线自检/)
-  assert.match(out.join('\n'), /12\/12 通过/)
+  assert.match(out.join('\n'), /14\/14 通过/)
   assert.doesNotMatch(out.join('\n'), /EVAL_API_KEY/)
   assert.equal(err.length, 0)
 
@@ -445,9 +542,9 @@ test('CLI dry-run, help, missing-key, and unknown-flag exit codes are usable and
   assert.match(badErr.join('\n'), /未知参数/)
 })
 
-test('package metadata exposes eval scripts, keeps version 0.3.0, and never publishes eval/', async () => {
+test('package metadata exposes eval scripts, keeps version 0.4.0, and never publishes eval/', async () => {
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
-  assert.equal(pkg.version, '0.3.0')
+  assert.equal(pkg.version, '0.4.0')
   assert.equal(pkg.scripts.eval, 'node eval/run-eval.mjs')
   assert.equal(pkg.scripts['eval:dry'], 'node eval/run-eval.mjs --dry-run')
   assert.equal(pkg.scripts['eval:offline'], 'node eval/run.mjs --offline')

@@ -41,30 +41,30 @@
     "deep": "Deep",
     "lightHint": "Touch only the clearest filler and keep the structure.",
     "standardHint": "Remove templates and empty praise; rewrite mechanical sentences.",
-    "deepHint": "Restructure freely, but keep every detail and boundary."
+    "deepHint": "Restructure if needed and match the tone to the setting; keep every detail, condition and position."
   },
   "mode": {
     "label": "Delivery",
     "rewrite": "Rewrite (prose only)",
-    "review": "Review (itemized)",
+    "review": "Review + copy-ready final",
     "rewriteHint": "Deliver only the rewritten prose, with no notes around it.",
-    "reviewHint": "Give itemized notes as “original → issue → suggested fix or missing evidence”; do not rewrite the whole text."
+    "reviewHint": "Give itemized notes, then a complete copy-ready final; keep every fact and boundary."
   },
   "context": {
-    "label": "Context (optional)",
-    "placeholder": "e.g. A Xiaohongshu post for junior operations folks; keep a touch of restrained spoken tone.",
-    "hint": "Used only to gauge tone and trade-offs; it never overrides facts or the rules."
+    "label": "Setting & editing request (optional)",
+    "placeholder": "e.g. Rewrite for parents new to the topic; this round, change only the opening and add no data.",
+    "hint": "Sets tone, trade-offs and this round’s changes; fidelity rules still win."
   },
   "action": {
     "check": "Check this text",
     "recheck": "Check again",
     "checking": "Checking…",
     "brief": "Build rewrite brief",
-    "briefReview": "Build review brief",
+    "briefReview": "Build review + final brief",
     "briefing": "Preparing…",
     "back": "Back to checkup",
     "copy": "Copy rewrite brief",
-    "copyReview": "Copy review brief",
+    "copyReview": "Copy review + final brief",
     "copyAgain": "Copy again",
     "fill": "Put in composer",
     "fillAndClose": "Put in composer & close",
@@ -102,8 +102,8 @@
     "heading": "Rewrite brief for DeepSeek",
     "headingReview": "Review brief for DeepSeek",
     "intro": "It carries the checkup, the strength and the original text. Read it once before sending.",
-    "warning": "Keep numbers, conditions, negations, quotations, code and links intact. Never invent missing data.",
-    "warningReview": "The review only lists issues and suggested fixes or missing evidence; it does not rewrite the whole text or invent evidence.",
+    "warning": "Keep numbers, conditions, negations, quotations, code and links intact. Check the rewrite against the source; never invent missing details.",
+    "warningReview": "The notes are followed by a complete copy-ready final under the same fidelity rules: no cutting for brevity, no invented evidence.",
     "copied": "Copied. Go back to the composer, paste, and send it to DeepSeek.",
     "copyFallback": "The browser blocked the clipboard. The full text is selected: press Ctrl+C / ⌘C.",
     "copyFail": "Copy failed. Select the text and copy it manually.",
@@ -112,15 +112,15 @@
     "filled": "Added to the current composer. You can keep editing before sending.",
     "fillConfirm": "The composer already has a draft. Click “Replace draft & put it in” once more to replace it.",
     "fillUnavailable": "There is no current composer on this screen. Open “Plain speech” beside the composer, or copy the brief first.",
-    "fillUnavailableReview": "There is no current composer on this screen. Open “Plain speech” beside the composer, or copy the review brief first.",
+    "fillUnavailableReview": "There is no current composer on this screen. Open “Plain speech” beside the composer, or copy the review + final brief first.",
     "fillFail": "Could not write to the composer. Copy the rewrite brief instead.",
-    "fillFailReview": "Could not write to the composer. Copy the review brief instead.",
-    "contextLabel": "Extra context (e.g. a client email / technical docs)",
-    "contextPlaceholder": "Optional: purpose, reader, tone or platform",
+    "fillFailReview": "Could not write to the composer. Copy the review + final brief instead.",
+    "contextLabel": "Setting & editing request",
+    "contextPlaceholder": "Optional: purpose, reader, tone, structure or what to change this round",
     "controlsHint": "Adjust strength or add context, then refresh on this page.",
     "dirty": "Settings changed. Refresh to update this brief.",
     "refresh": "Refresh rewrite brief",
-    "refreshReview": "Refresh review brief",
+    "refreshReview": "Refresh review + final brief",
     "refreshing": "Refreshing…"
   },
   "common": {

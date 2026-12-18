@@ -153,9 +153,9 @@ const TOOLS = Object.freeze([
   Object.freeze({
     name: 'prose_brief',
     description:
-      '把一段中文原文、所选力度（轻修 / 标准 / 深改）和本地文风体检线索组装成一份可直接粘贴给模型的改写单或审校单。'
+      '把一段中文原文、所选力度（轻修 / 标准 / 深改）和本地文风体检线索组装成一份可直接粘贴给模型的改写单或审校＋可复制定稿单。'
       + '默认 mode=rewrite：要求模型只输出改写后的纯正文，保留数字、条件、否定、引用、代码、路径和链接，不补造证据；不加“依据缺口”或删改说明等附注。'
-      + 'mode=review：生成逐条审校单，按“原句 → 问题 → 建议改法或需补充的依据”输出，不擅自输出改写全文。可用 context 补充发布场景或语气，用 ignoreIds 忽略指定线索。'
+      + 'mode=review：先逐条审校（原句 → 问题 → 建议改法或需补充的依据），末尾按指定小标题附可直接复制的完整定稿（同一保真原则）。可用 context 补充发布场景、语气、结构或本轮编辑要求，用 ignoreIds 忽略指定线索。'
       + '适合用户要“给我一段改写的提示词”“生成改写单”“逐条审校这段文字”或想把原文交给另一个会话处理时；本工具本身不改写正文。',
     parameters: {
       type: 'object',
@@ -176,13 +176,13 @@ const TOOLS = Object.freeze([
           type: 'string',
           enum: ['rewrite', 'review'],
           default: 'rewrite',
-          description: '交付模式：rewrite 改写（纯正文，默认）；review 审校（逐条建议，按“原句 → 问题 → 建议改法或需补充的依据”输出，不擅自输出改写全文）。',
+          description: '交付模式：rewrite 改写（纯正文，默认）；review 先逐条审校（原句 → 问题 → 建议改法或依据），末尾附可直接复制的完整定稿，保真优先。',
         },
         context: {
           type: 'string',
           maxLength: 2000,
           default: '',
-          description: '可选场景说明：发布平台、目标读者、语气或用途；只作改写或审校的参考，不覆盖规则。',
+          description: '可选场景说明与本轮编辑要求：发布平台、目标读者、语气、结构或这轮想改的地方；用于定表达与取舍，不覆盖保真规则。',
         },
         ignoreIds: {
           type: 'array',
@@ -200,7 +200,7 @@ const TOOLS = Object.freeze([
           type: 'string',
           enum: ['zh', 'en'],
           default: 'zh',
-          description: '改写单/审校单与规则说明的语言：zh 中文（默认）或 en 英文。',
+          description: '改写单、审校＋定稿单与规则说明的语言：zh 中文（默认）或 en 英文。',
         },
       },
       required: ['text'],
@@ -214,7 +214,7 @@ const TOOLS = Object.freeze([
         const english = value.lang === 'en'
         const review = value.mode === 'review'
         const label = value.levelLabel || value.level
-        const noun = review ? '审校单' : '改写单'
+        const noun = review ? '审校＋可复制定稿单' : '改写单'
         const verb = review ? '审校' : '改写'
         const verbEn = review ? 'review' : 'rewrite'
         if (english) {
@@ -356,7 +356,7 @@ function createNoticeMessage(text, summary) {
 }
 
 function usageText(prefix = '/prose-checkup') {
-  return `用法：${prefix} [light|standard|deep] [review|审校] <原文>。例如：${prefix} deep 这段文字……（强度也可用「轻修/标准/深改」；加「审校」或 review 改为逐条审校单，默认是改写纯正文）`
+  return `用法：${prefix} [light|standard|deep] [review|审校] <原文>。例如：${prefix} deep 这段文字……（强度也可用「轻修/标准/深改」；加「审校」或 review 改为审校＋可复制定稿，默认是改写纯正文）`
 }
 
 function briefNoun(brief) {
@@ -375,7 +375,7 @@ function briefVerb(brief) {
 function executionNotice(parsed, brief, label) {
   const verb = briefVerb(brief)
   const how = brief.mode === 'review'
-    ? `请直接执行下面的审校单，按“原句 → 问题 → 建议改法或需补充的依据”逐条输出，不要擅自输出改写全文，也不要加任何前后附注；不要再问是否使用插件。`
+    ? `请直接执行下面的审校＋可复制定稿单：先按“原句 → 问题 → 建议改法或需补充的依据”逐条输出，末尾按单中指定的固定标题附完整、可直接复制的围栏代码块成稿；同样保真优先，不要删内容求短，也不要加任何前后附注；不要再问是否使用插件。`
     : `请直接执行下面的改写单，只输出改写后的纯正文，不要加任何前后附注；不要再问是否使用插件。`
   const sourceNote = brief.sourceMode === 'previous-message'
     ? `原文不在此处重复：请直接${verb}上一条用户消息中触发前缀之后的正文；触发词、力度/模式词、请求动词及其后的冒号、换行等分隔符都属于前缀，不是原文，不要改写、引用或输出它们。`
