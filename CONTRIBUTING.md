@@ -15,7 +15,7 @@
   npm run pack:check
   ```
 
-- `npm run eval:dry` 是 v0.4.0 的 14 组套件离线自检：只读 `eval/cases.json` 与 `SKILL.md`、调用本地 `buildBrief()` 和评分器，不联网、不需要 key，离线/CI 与提交前检查都走这条路径。`npm run eval:offline` 是旧版 6 例 smoke 离线入口，也仍可运行。
+- `npm run eval:dry` 是 v0.5.0 的 16 组套件离线自检：只读 `eval/cases.json` 与 `SKILL.md`、调用本地 `buildBrief()` 和评分器，不联网、不需要 key，离线/CI 与提交前检查都走这条路径。`npm run eval:offline` 是旧版 6 例 smoke 离线入口，也仍可运行。
 - `npm run eval`（以及旧版 `npm run eval:real`）会按合成用例调用真实模型、可能产生费用，只由贡献者显式提供自己的 `EVAL_API_KEY` 后运行；逐例一次请求、`temperature: 0`、不自动重试，单例失败会记录并继续，全部硬检查通过才返回 0。默认只打印不含模型原文的摘要；`--out <路径>` 才写 JSON，写入 `eval/results/`（已被 `.gitignore` 忽略）。普通测试、CI、提交前检查都不调用真实模型。
 - 改评测用例时只向 `eval/cases.json` 添加合成的、无隐私且有权使用的文本，并为它准备人工 `sampleOutput` 和正反守卫；不要放入真实用户原文、真实对话摘录或模型私有输出。`EVAL_API_KEY` 只放环境变量或本地密钥管理，不要写进脚本、命令行、issue 或提交。`eval/`、测试与脚本不随 `npm pack` 发布。
 - 版本号、CHANGELOG 标题、README 的测试徽章与示例版本、VALIDATION 的计数、`package.json` 的 `files` 白名单都有自动漂移断言；改其中一处时同步其余文档，不要靠放宽断言绕过。

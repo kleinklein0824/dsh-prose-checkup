@@ -60,8 +60,9 @@ const LONG_TEXT = [
   '后面两项改动会在下周完成复核。',
 ].join('\n')
 
-// One example of every rule, including the two generated rules that are not
-// part of the static RULES table.
+// One example of every rule, including the four structure-aware generated
+// rules (outline framing, layered labels, term-list chain, disclaimer closing)
+// and the two mechanical rules that are not part of the static RULES table.
 const ALL_RULES_TEXT = [
   '在这个 AI 飞速发展的时代，写作很重要。',
   '接下来，我们将从几个方面展开说明。',
@@ -82,6 +83,10 @@ const ALL_RULES_TEXT = [
   '- **速度**：快',
   '- **稳定**：强',
   '- **成本**：低',
+  '本课程旨在帮助学习者理解数字治理。',
+  '在方法层面，课程讨论概念；在应用层面，课程讨论案例。',
+  '课程讨论制度、政策、组织、数据、伦理、平台与用户。',
+  '任何模型结论均应被视为条件性推断，而非对实践的无边界概括。',
 ].join('\n')
 
 test('rejects empty and overlong text with readable error codes', () => {
@@ -692,6 +697,164 @@ test('contrast templates do not run across a semicolon', () => {
   )
 })
 
+test('extends discourse fillers and academic nominalization templates without flagging plain prose', () => {
+  const fillers = analyzeText(
+    '同时需要说明的是，样本只覆盖两个班。还需要说明的是，访谈只做了十次。需要说明的是，结论限于本学期。还应当指出的是，数据来自校内平台。还需要指出的是，教师也参与编码。应当指出的是，部分记录已脱敏。需要补充的是，后续会复核。不容忽视的是，样本规模偏小。不可否认的是，测量仍有误差。进一步而言，仍需比较不同课程。从本质上讲，这是条件性判断。同时，也需说明访谈时间较短。与此同时，也需保留原始记录。',
+  )
+  assert.deepEqual(
+    fillers.findings.map((finding) => [finding.ruleId, finding.matched]),
+    [
+      ['meta-discourse', '同时需要说明的是'],
+      ['meta-discourse', '还需要说明的是'],
+      ['meta-discourse', '需要说明的是'],
+      ['meta-discourse', '还应当指出的是'],
+      ['meta-discourse', '还需要指出的是'],
+      ['meta-discourse', '应当指出的是'],
+      ['meta-discourse', '需要补充的是'],
+      ['meta-discourse', '不容忽视的是'],
+      ['meta-discourse', '不可否认的是'],
+      ['meta-discourse', '进一步而言'],
+      ['meta-discourse', '从本质上讲'],
+      ['meta-discourse', '同时，也需'],
+      ['meta-discourse', '与此同时，也需'],
+    ],
+  )
+
+  const nominalization = analyzeText(
+    '本课程将对数字治理进行深入分析。文章强调了制度环境的重要性。分析并保持必要的敏感性。核心目标在于理解治理过程。',
+  )
+  assert.deepEqual(
+    nominalization.findings.map((finding) => [finding.ruleId, finding.matched]),
+    [
+      ['bureaucratic-nominalization', '对数字治理进行深入分析'],
+      ['bureaucratic-nominalization', '强调了制度环境的重要性'],
+      ['bureaucratic-nominalization', '保持必要的敏感性'],
+      ['bureaucratic-nominalization', '核心目标在于'],
+    ],
+  )
+
+  const plain = analyzeText('团队保持必要的休息，对数据做了分析，课程介绍了数据分析的基本流程。')
+  assert.equal(plain.total, 0)
+
+  const contrast = analyzeText('这项变化并非技术迭代，而是制度调整。')
+  assert.deepEqual(contrast.findings.map((finding) => [finding.ruleId, finding.matched]), [
+    ['contrast-template', '并非技术迭代，而是'],
+  ])
+  assert.equal(analyzeText('这项变化并非技术迭代；而是制度调整。').total, 0)
+  assert.equal(analyzeText('这项变化并非技术迭代。而是制度调整。').total, 0)
+})
+
+test('flags outline framing and repeated self-reference only on short template-like openings', () => {
+  const framed = analyzeText('本文旨在梳理相关研究。本研究的核心目标在于比较两种制度。')
+  assert.deepEqual(
+    framed.findings.map((finding) => [finding.ruleId, finding.matched]),
+    [
+      ['outline-framing', '本文旨在'],
+      ['outline-framing', '本研究的核心目标在于'],
+    ],
+  )
+
+  assert.equal(analyzeText('本课程介绍三个案例。').total, 0)
+
+  const repeated = analyzeText('本课程讨论制度。本课程分析案例。本课程评估效果。')
+  assert.deepEqual(
+    repeated.findings.map((finding) => [finding.ruleId, finding.matched]),
+    [['outline-framing', '本课程']],
+  )
+
+  const longExpository = analyzeText(
+    '本课程讨论制度。本课程分析案例。本课程评估效果。' + '这里只补充一段平实的课程背景说明。'.repeat(60),
+  )
+  assert.equal(longExpository.findings.some((finding) => finding.ruleId === 'outline-framing'), false)
+})
+
+test('flags layered dimension labels only from the second occurrence', () => {
+  assert.equal(analyzeText('在方法层面，课程讨论概念。').findings.some((finding) => finding.ruleId === 'layered-labels'), false)
+
+  const layered = analyzeText('在方法层面，课程讨论概念。从学习者视角看，任务清楚。在评估维度上，要核对证据。')
+  assert.deepEqual(
+    layered.findings.map((finding) => [finding.ruleId, finding.matched]),
+    [
+      ['layered-labels', '在方法层面'],
+      ['layered-labels', '从学习者视角'],
+      ['layered-labels', '在评估维度上'],
+    ],
+  )
+
+  const oneWord = analyzeText('在方法层面，课程讨论概念。在应用层面，课程讨论案例。')
+  assert.equal(oneWord.findings.filter((finding) => finding.ruleId === 'layered-labels').length, 2)
+  assert.equal(oneWord.byGroup.template, 2)
+})
+
+test('flags dense term-list chains without punishing ordinary short enumerations', () => {
+  const ordinary = analyzeText('我们讨论了速度、稳定和成本。团队比较了速度、成本和稳定性。')
+  assert.equal(ordinary.total, 0)
+
+  const oneLongChain = analyzeText('本课程覆盖制度、政策、组织、数据与伦理等核心概念。')
+  assert.deepEqual(
+    oneLongChain.findings.map((finding) => [finding.ruleId, finding.matched]),
+    [['enumeration-chain', '本课程覆盖制度、政策、组织、数据与伦理等核心概念']],
+  )
+
+  const threeSites = analyzeText('课程讨论制度、政策与组织，分析数据、平台与算法，评估隐私、公平与责任。')
+  assert.deepEqual(
+    threeSites.findings.map((finding) => [finding.ruleId, finding.matched]),
+    [
+      ['enumeration-chain', '课程讨论制度、政策与组织'],
+      ['enumeration-chain', '分析数据、平台与算法'],
+      ['enumeration-chain', '评估隐私、公平与责任'],
+    ],
+  )
+
+  const twoSites = analyzeText('课程讨论制度、政策与组织，并分析数据、平台与算法。')
+  assert.equal(twoSites.findings.some((finding) => finding.ruleId === 'enumeration-chain'), false)
+  assert.equal(analyzeText('课程重视信任、沟通与协作。').total, 0)
+})
+
+test('flags universal passive disclaimer closures while keeping plain conditional statements clean', () => {
+  const disclaimers = analyzeText(
+    '任何理论框架均应被视为解释特定问题的条件性工具，而非具有普遍效力的固定答案。任何结论都应被理解为条件性推断，而不是普遍规律。应当避免将数字治理简化为技术问题。',
+  )
+  assert.deepEqual(
+    disclaimers.findings.map((finding) => [finding.ruleId, finding.matched]),
+    [
+      ['disclaimer-closing', '任何理论框架均应被视为解释特定问题的条件性工具，而非'],
+      ['disclaimer-closing', '任何结论都应被理解为条件性推断，而不是'],
+      ['disclaimer-closing', '应当避免将数字治理简化为'],
+    ],
+  )
+
+  const plain = analyzeText('任何结论都应放进具体条件中判断。研究者应说明数据来源与适用范围。')
+  assert.equal(plain.total, 0)
+
+  const plainTopic = analyzeText('数字治理研究关注制度、技术与公共价值之间的关系。分析时既要看政策设计，也要看执行过程。')
+  assert.equal(plainTopic.total, 0)
+})
+
+test('structure collectors respect protected spans and do not shadow higher-priority clues', () => {
+  const fenced = analyzeText('文本\n```\n本课程旨在讨论。在方法层面……在应用层面……\n```\n结束。')
+  assert.equal(fenced.total, 0)
+
+  const quoted = analyzeText('“本课程旨在引导同学们进行系统性探讨。”这句话只是引述。')
+  assert.equal(quoted.total, 0)
+
+  // outline-framing (static rule) wins the overlapping span; the rest of
+  // the sentence is still scanned by the other conservative rules.
+  const overlapping = analyzeText(
+    '本课程的核心目标在于理解治理。同时需要说明的是，本文旨在讨论制度。在方法层面关注制度；在应用层面关注平台。',
+  )
+  assert.deepEqual(
+    overlapping.findings.map((finding) => [finding.ruleId, finding.matched]),
+    [
+      ['outline-framing', '本课程的核心目标在于'],
+      ['meta-discourse', '同时需要说明的是'],
+      ['outline-framing', '本文旨在'],
+      ['layered-labels', '在方法层面'],
+      ['layered-labels', '在应用层面'],
+    ],
+  )
+})
+
 test('lang en returns English rule titles, messages, labels and validation errors', () => {
   const zh = analyzeText(FULL_EXAMPLE)
   const en = analyzeText(FULL_EXAMPLE, { lang: 'en' })
@@ -724,8 +887,9 @@ test('lang en returns English rule titles, messages, labels and validation error
   assert.match(rendered, /\nNote: These are style clues only: not an AI authorship verdict/)
   assert.doesNotMatch(rendered, /文风体检|元话语垫句|不是 AI 作者判定/)
 
-  // ALL_RULES_TEXT exercises every static rule plus mechanical-sequence and
-  // bold-list-wall. The English mapping must cover all 17 of them.
+  // ALL_RULES_TEXT exercises every static rule plus mechanical-sequence,
+  // bold-list-wall, and the four structure-aware rules. The English mapping
+  // must cover all 21 of them.
   const expectedTitles = {
     'ceremonial-opening': 'Grand opening',
     'stage-announcement': 'Stage announcement',
@@ -744,10 +908,14 @@ test('lang en returns English rule titles, messages, labels and validation error
     'hollow-degree': 'Intensifier: check what it points to',
     'mechanical-sequence': 'Consecutive enumeration',
     'bold-list-wall': 'Wall of bold lists',
+    'outline-framing': 'Outline framing',
+    'layered-labels': 'Layered dimension labels',
+    'enumeration-chain': 'Term-list chain',
+    'disclaimer-closing': 'Universal passive disclaimer',
   }
   const allZh = analyzeText(ALL_RULES_TEXT)
   const allEn = analyzeText(ALL_RULES_TEXT, { lang: 'en' })
-  assert.equal(allZh.total, 21)
+  assert.equal(allZh.total, 26)
   assert.equal(allEn.total, allZh.total)
   assert.deepEqual(
     allEn.findings.map((finding) => [finding.ruleId, finding.group, finding.start, finding.end, finding.matched, finding.title]),
@@ -760,7 +928,7 @@ test('lang en returns English rule titles, messages, labels and validation error
       expectedTitles[finding.ruleId],
     ]),
   )
-  assert.equal(new Set(allEn.findings.map((finding) => finding.ruleId)).size, 17)
+  assert.equal(new Set(allEn.findings.map((finding) => finding.ruleId)).size, 21)
   for (const finding of allEn.findings) {
     assert.ok(expectedTitles[finding.ruleId], `has an English title mapping: ${finding.ruleId}`)
     assert.match(finding.title, /^[\x20-\x7E]+$/)

@@ -33,7 +33,7 @@ export const SKILL_PATH = path.join(ROOT, 'SKILL.md')
 export const DEFAULT_TIMEOUT_MS = 120000
 export const DEFAULT_MAX_TOKENS = 4096
 export const FINAL_SECTION_HEADING = REVIEW_FINAL_HEADINGS.zh
-export const EVAL_CASE_COUNT = 14
+export const EVAL_CASE_COUNT = 16
 
 const LEVELS = new Set(['light', 'standard', 'deep'])
 const MODES = new Set(['rewrite', 'review'])
@@ -122,7 +122,7 @@ function validateCase(def, index, seenIds) {
 }
 
 /**
- * Load and validate the shipped 14-case synthetic evaluation suite.
+ * Load and validate the shipped 16-case synthetic evaluation suite.
  * Pass `{ expectedCount: null }` to load an ad-hoc JSON file of any size.
  */
 export async function loadEvalCases(filePath = CASES_PATH, options = {}) {
@@ -1003,7 +1003,7 @@ async function writeReport(outPath, report) {
 const HELP_TEXT = `dsh-prose-checkup 真实模型评测（eval/ 不随 npm 包发布）
 
 用法：
-  npm run eval:dry                 仅离线自检 14 组用例、提示词、样例评分与负向守卫
+  npm run eval:dry                 仅离线自检 16 组用例、提示词、样例评分与负向守卫
   npm run eval                     调真实模型逐例请求一次并评分
   node eval/run-eval.mjs [选项]
 

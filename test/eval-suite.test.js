@@ -26,10 +26,10 @@ import {
 
 const root = path.resolve(import.meta.dirname, '..')
 
-test('eval suite ships 14 synthetic fixtures with modes, levels, and required coverage', async () => {
+test('eval suite ships 16 synthetic fixtures with modes, levels, and required coverage', async () => {
   const cases = await loadEvalCases()
-  assert.equal(cases.length, 14)
-  assert.equal(new Set(cases.map((item) => item.id)).size, 14)
+  assert.equal(cases.length, 16)
+  assert.equal(new Set(cases.map((item) => item.id)).size, 16)
   const categories = new Set(cases.map((item) => item.category))
   for (const required of [
     'product-ai-buzz',
@@ -46,7 +46,7 @@ test('eval suite ships 14 synthetic fixtures with modes, levels, and required co
   ]) {
     assert.ok(categories.has(required), `missing category ${required}`)
   }
-  assert.equal(cases.filter((item) => item.mode === 'review').length, 2)
+  assert.equal(cases.filter((item) => item.mode === 'review').length, 3)
   for (const level of ['light', 'standard', 'deep']) {
     assert.ok(cases.some((item) => item.mode === 'rewrite' && item.level === level), `missing rewrite level ${level}`)
   }
@@ -78,11 +78,43 @@ test('eval suite ships 14 synthetic fixtures with modes, levels, and required co
   assert.ok(longReview.checks.finalMustNotMatch.some((item) => /例如/.test(item.pattern)))
   assert.ok(long.checks.minRatio >= 0.55 && long.checks.maxRatio <= 1.1)
   assert.ok(longReview.checks.finalMinRatio >= 0.55 && longReview.checks.finalMaxRatio <= 1.1)
+
+  // The two deep academic-outline fixtures cover the whole outline-style
+  // feature set: outline framing, layered labels, dense term chains,
+  // nominalization, universal passive disclaimers, and repeated self-reference.
+  const outlineRewrite = cases.find((item) => item.id === 'academic-outline-deep-rewrite')
+  const outlineReview = cases.find((item) => item.id === 'academic-outline-deep-review')
+  assert.equal(outlineRewrite.level, 'deep')
+  assert.equal(outlineRewrite.mode, 'rewrite')
+  assert.equal(outlineReview.level, 'deep')
+  assert.equal(outlineReview.mode, 'review')
+  for (const fixture of [outlineRewrite, outlineReview]) {
+    assert.ok(fixture.input.length >= 300)
+    assert.ok((fixture.input.match(/本课程/g) || []).length >= 3, `${fixture.id} must repeat its self-reference`)
+    for (const marker of ['本课程旨在', '在方法论层面', '在应用层面', '等核心概念', '等问题', '强调理解', '保持必要的敏感性', '同时需要说明的是', '均应被视为', '并非可被简单还原为', '而是应被理解']) {
+      assert.ok(fixture.input.includes(marker), `${fixture.id} must contain ${marker}`)
+    }
+    const isReview = fixture.mode === 'review'
+    const include = isReview ? fixture.checks.finalMustInclude : fixture.checks.mustInclude
+    const notMatch = isReview ? fixture.checks.finalMustNotMatch : fixture.checks.mustNotMatch
+    const patterns = isReview ? fixture.checks.finalMustMatch : fixture.checks.mustMatch
+    for (const term of ['数字治理', '制度分析', '政策过程', '组织行为', '数据伦理', '社会影响', '平台监管', '数据开放', '隐私保护', '算法问责', '公共参与', '概念辨析', '因果推断', '比较分析', '案例研究', '规范评估', '条件性推断', '无边界概括', '制度、技术与公共价值']) {
+      assert.ok(include.includes(term), `${fixture.id} must protect ${term}`)
+    }
+    for (const fragment of ['例如', '研究表明', '我认为', '在[^。，；', '进行(?:系统性', '视为|理解为|看作', '并非[^。！？；', '本(?:文|课程|研究|章|报告)']) {
+      assert.ok(notMatch.some((item) => item.pattern.includes(fragment)), `${fixture.id} must reject ${fragment}`)
+    }
+    assert.ok(patterns.length >= 6)
+    assert.ok(include.length >= 30)
+  }
+  assert.ok(outlineReview.checks.minItems >= 4)
+  assert.ok(outlineReview.checks.mustMatch.some((item) => /大纲|骨架/.test(item.pattern) && /重组/.test(item.pattern)))
+  assert.ok(outlineReview.checks.mustMatch.some((item) => /需作者拍板/.test(item.pattern)))
 })
 
 test('loadEvalCases validates count, JSON, and regex fixtures with clear errors', async () => {
   await assert.rejects(() => loadEvalCases(CASES_PATH, { expectedCount: 11 }), /11 组/)
-  await assert.rejects(() => loadEvalCases(CASES_PATH, { expectedCount: 13 }), /14 组/)
+  await assert.rejects(() => loadEvalCases(CASES_PATH, { expectedCount: 15 }), /16 组/)
   const dir = await mkdtemp(path.join(os.tmpdir(), 'dsh-prose-eval-'))
   try {
     const brokenJson = path.join(dir, 'broken.json')
@@ -145,13 +177,13 @@ test('resolveEvalConfig reads only EVAL_* variables with safe defaults', () => {
   assert.throws(() => resolveEvalConfig({ EVAL_API_BASE: 'https://example.test/v1?x=1' }), /查询参数/)
 })
 
-test('runDry passes all 14 cases: prompts, samples, and negative guards', async () => {
+test('runDry passes all 16 cases: prompts, samples, and negative guards', async () => {
   const report = await runDry()
   assert.equal(report.kind, 'eval-dry')
-  assert.equal(report.summary.cases, 14)
-  assert.equal(report.summary.promptPassed, 14)
-  assert.equal(report.summary.samplesPassed, 14)
-  assert.equal(report.summary.guardsPassed, 14)
+  assert.equal(report.summary.cases, 16)
+  assert.equal(report.summary.promptPassed, 16)
+  assert.equal(report.summary.samplesPassed, 16)
+  assert.equal(report.summary.guardsPassed, 16)
   assert.deepEqual(report.summary.failed, [])
   assert.equal(report.summary.ok, true)
   assert.ok(report.skillChars > 500)
@@ -439,16 +471,16 @@ test('runReal sends SKILL.md + brief per case once, scores responses, and never 
     config: { apiKey: 'sk-run-real-secret', baseUrl: 'https://stub.example/v1', model: 'stub-model' },
     fetchImpl,
   })
-  assert.equal(callCount, 14)
+  assert.equal(callCount, 16)
   assert.equal(report.kind, 'eval-real')
   assert.equal(report.model, 'stub-model')
-  assert.equal(report.cases.length, 14)
-  assert.equal(report.results.length, 14)
+  assert.equal(report.cases.length, 16)
+  assert.equal(report.results.length, 16)
   assert.deepEqual(
     { cases: report.summary.cases, passed: report.summary.passed, failed: report.summary.failed, errors: report.summary.errors, passRate: report.summary.passRate },
-    { cases: 14, passed: 14, failed: 0, errors: 0, passRate: 100 },
+    { cases: 16, passed: 16, failed: 0, errors: 0, passRate: 100 },
   )
-  assert.equal(report.summary.quality.cases, 12)
+  assert.equal(report.summary.quality.cases, 13)
   assert.ok(report.summary.quality.before > report.summary.quality.after)
   for (const result of report.results) {
     assert.equal(result.ok, true, result.id)
@@ -467,7 +499,7 @@ test('runReal sends SKILL.md + brief per case once, scores responses, and never 
   assert.ok(!JSON.stringify(report).includes('Authorization'))
 
   const formatted = formatReport(report)
-  assert.match(formatted, /真实模型评测 · 14\/14 通过/)
+  assert.match(formatted, /真实模型评测 · 16\/16 通过/)
   assert.match(formatted, /线索回扫/)
   assert.ok(!formatted.includes('sk-run-real-secret'))
   assert.ok(!formatted.includes(first.sampleOutput))
@@ -516,7 +548,7 @@ test('CLI dry-run, help, missing-key, and unknown-flag exit codes are usable and
   const dryCode = await main(['--dry-run'], {}, { out: (line) => out.push(line), err: (line) => err.push(line) })
   assert.equal(dryCode, 0)
   assert.match(out.join('\n'), /离线自检/)
-  assert.match(out.join('\n'), /14\/14 通过/)
+  assert.match(out.join('\n'), /16\/16 通过/)
   assert.doesNotMatch(out.join('\n'), /EVAL_API_KEY/)
   assert.equal(err.length, 0)
 
@@ -542,9 +574,9 @@ test('CLI dry-run, help, missing-key, and unknown-flag exit codes are usable and
   assert.match(badErr.join('\n'), /未知参数/)
 })
 
-test('package metadata exposes eval scripts, keeps version 0.4.1, and never publishes eval/', async () => {
+test('package metadata exposes eval scripts, keeps version 0.5.0, and never publishes eval/', async () => {
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
-  assert.equal(pkg.version, '0.4.1')
+  assert.equal(pkg.version, '0.5.0')
   assert.equal(pkg.scripts.eval, 'node eval/run-eval.mjs')
   assert.equal(pkg.scripts['eval:dry'], 'node eval/run-eval.mjs --dry-run')
   assert.equal(pkg.scripts['eval:offline'], 'node eval/run.mjs --offline')

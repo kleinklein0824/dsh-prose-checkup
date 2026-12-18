@@ -1,6 +1,18 @@
 # 验证记录与边界
 
-验证日期：2026-12-18，当前记录对应 `0.4.1`；环境：Windows、Node.js `v26.7.0`、npm `12.0.2`、DeepSeek Harness `0.3.0-rc.3`。0.4.0 与更早版本的验收保留在下面用于追溯。
+验证日期：2026-12-18，当前记录对应 `0.5.0`；环境：Windows、Node.js `v26.7.0`、npm `12.0.2`、DeepSeek Harness `0.3.0-rc.3`。0.4.1 与更早版本的验收保留在下面用于追溯。
+
+## 0.5.0：学术/课程大纲/正式论述的定向质量升级
+
+- **动机与范围**：针对一段含 `本课程旨在……进行系统性理解与探讨 / 在方法论层面 / 在应用层面 / 多组 4–6 项顿号术语串 / 强调……的重要性 / 保持必要的敏感性 / 并非可被简单还原为……而是应被理解为…… / 同时需要说明的是 / 任何模型结论均应被视为条件性推断，而非……的无边界概括` 的合成学术课程介绍（`mode=review, level=deep, context=论文`），旧版本地扫描只命中 3 条垫句，改写单的防御性禁令多于正向技法、`deep` 未明确授权拆大纲骨架、审校的“原句照抄 → 可直接替换的建议”让深改退化为逐句补丁。本次只升级插件自身的扫描规则、提示词、Skill、参考文档、合成对照与离线回归；不引入模型/语料库/外网依赖，不改五组分类、不判作者、不把规则命中当文风分。
+- **核心规则**（`lib/core.js`，全部在 `template` 组）：新增 `outline-framing`、`layered-labels`、`enumeration-chain`、`disclaimer-closing` 四条保守结构线索；扩充 `meta-discourse`（`同时需要说明的是`、`还应当指出的是`、`不容忽视的是`、`进一步而言`、`从本质上讲`、`同时，也需` 等）、`contrast-template`（`并非……而是` 不跨分号/句末标点）、`bureaucratic-nominalization`（`对……进行系统性理解/探讨/梳理……`、`强调……的重要性/必要性`、`保持必要的敏感性/审慎/克制`、`核心目标在于`）。`layered-labels` 同一文本 ≥2 次才触发；`enumeration-chain` 单处 ≥5 项或全文 ≥3 处（每处 ≥3 项）才触发，且提示语明确“不要求删除专业术语”；短文（去空白 ≤800 字符）中 `本课程/本文/本研究` ≥3 次才补机械自指提示。四条规则的中英文标题与文案均已补齐，`ALL_RULES_TEXT` 覆盖全部 21 条规则（26 处命中）。
+- **提示词与 Skill**：`LEVEL_INFO.deep`（中英文）的 `focus`/`reviewFocus` 明确“先盘点实体、概念、条件、否定、例外、理论与态度边界，再主动拆掉大纲三段模板、维度标签、重复免责与等权清单链，按原文已有顺序自然推进，逐项核对零丢失”；`standard` 同步授权结构类目。`buildBrief()` 新增“本地体检只是保守的词句/结构线索，未命中不代表信息骨架、名词化或句法节奏没有模板味”的固定提醒，`deep` rewrite 允许只重排/重组骨架；review 保留“原句 → 问题 → 建议改法或需补充的依据”契约，`standard`/`deep` 可先列 1–3 条结构级审校条目，`deep` 定稿须按重组方案通篇重写而非逐句补丁拼接，并区分无损可改项与“需作者拍板的内容取舍”（未授权不删次留主、不补案例、不造立场）。`SKILL.md` 新增四类线索处理指引、无损拆壳四项技法、“无 AI 味的正式/学术中文”正面定义，以及“孤立转折/公文衔接垫词”和“剥掉专业词看骨架”两项验收；`references/prose-principles.md` 表格与 `references/examples.md` 三栏对照同步补齐；`academic-course-intro`、`academic-course-review` 的人工样例消除了残留对举模板；新增 `academic-outline-deep-rewrite`、`academic-outline-deep-review` 两组合成深改用例，评测套件从 14 组增至 **16 组**。
+- **本地扫描前后对比**（同一段合成学术大纲，`analyzeText()`）：升级前命中 **3** 条（`需要指出的是`、`同时需要说明的是`、`需要强调的是`，全为 `meta-discourse`）；升级后命中 **12** 条：`outline-framing` 1（`本课程旨在`）、`bureaucratic-nominalization` 3（`对……进行系统性理解`、`强调……的重要性`、`保持必要的敏感性`）、`layered-labels` 2（`在方法论层面`、`在应用层面`）、`enumeration-chain` 2（两项各 6 项术语、`等核心概念` 与 `等问题`）、`meta-discourse` 2（`需要指出的是`、`同时需要说明的是`）、`disclaimer-closing` 1（`任何……均应被视为……而非……`）、`contrast-template` 1（`并非……而是`）。平实中文、`FULL_EXAMPLE`、`LONG_TEXT` 与原有测试用例的命中数不变（`FULL_EXAMPLE` 7 条、`LONG_TEXT` 25 条）。
+- `npm test`：**111 / 111 通过**。较 0.4.1 的 105 项新增 6 项（`test/core.test.js` 从 33 项增至 39 项）：新规则与扩充规则正反例、`并非……而是` 不跨分号、大纲起承/重复自指阈值、`layered-labels` 单次不报两次及以上触发、`enumeration-chain` 普通短并列不报而六项长术语链每次均报、`disclaimer-closing` 三种句型、结构收集器尊重受保护区且 `outline-framing` 在重叠时优先；另有既有断言扩充：`ALL_RULES_TEXT` 21 条规则中英文文案完整且英文纯 ASCII、评测套件 16 组与两组新用例的 39 项术语/边界必含及负向守卫、版本 `0.5.0` 的 README/CHANGELOG/VALIDATION 漂移检查。
+- `npm run check`：通过（`index.js`、`client.js`、`lib/core.js`、`eval/run.mjs`、`eval/run-eval.mjs`、`eval/scorer.mjs`、`scripts/verify-pack.mjs` 语法检查全部通过）。
+- `npm run eval:dry`：**16 / 16 通过**；每例提示词检查 16/16；新用例 `academic-outline-deep-rewrite` 硬约束 80/80、负向守卫 2/2，`academic-outline-deep-review` 硬约束 102/102、负向守卫 5/5（原始输入、删原句、删整节、空围栏、围栏塞旁白）；全部为本地合成文本与确定性断言，不联网、不需要密钥。
+- `npm run eval:offline`：旧版 6 例 smoke **6 / 6 通过**；`npm run pack:check`：`0.5.0` 公开文件 **24 个**，无测试、评测、脚本、CI 或私人文件泄漏。
+- **范围与限制**：本次**没有调用任何外部真实模型 API**，未重新发起真实模型评测；离线样例与评分器只证明提示词契约、规则正反例与合成样例的自洽，不证明真实模型已稳定执行“无损拆骨架”，也不构成对作者身份或文本 AI 生成概率的判断。演示用学术大纲文本为合成材料；规则阈值（尤其 `enumeration-chain` 的 5 项/3 处、`layered-labels` 的 2 次、自指的 3 次/800 字符）是保守启发式，可能漏检更长或更隐蔽的模板，也可能在高度形式化的合法学术文章中给出可忽略的提示——它们只供作者复查，不自动改写。
 
 ## 0.4.1：修复“只要审校意见”时提示词各段不一致
 
