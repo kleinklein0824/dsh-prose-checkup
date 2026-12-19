@@ -59,11 +59,11 @@
     "presets": {
       "academic": {
         "label": "Academic paper",
-        "text": "Keep a restrained, precise academic tone; remove outline scaffolding, nominalizations and empty boilerplate while preserving concepts, argumentative boundaries and citation markers. Do not make it colloquial or invent examples."
+        "text": "Keep a restrained, precise academic tone; merge split concept and application paragraphs, break equal-weight parallelism and bagged lists, and bind each condition and boundary beside its conclusion. Preserve all concepts, citation markers and uncertainty; do not make it colloquial or invent examples."
       },
       "syllabus": {
         "label": "Course syllabus",
-        "text": "Let the content progress naturally; drop “at the X level” slicing and evenly weighted list stacking. Keep every concept, sequence relation and scope boundary; do not make it colloquial."
+        "text": "Allow merging split paragraphs, drop “at the X level” slicing, prioritize by logic, break equal-weight parallelism, and bind each condition and boundary beside its conclusion. Keep every concept, methods, sequence relations and scope boundaries; do not make it colloquial or invent cases or data."
       },
       "technical": {
         "label": "Technical docs",
@@ -80,6 +80,10 @@
       "opinionOnly": {
         "label": "Review notes only",
         "text": "Give review notes only; no final rewrite."
+      },
+      "prioritize": {
+        "label": "Prioritize & trim echoes",
+        "text": "Allow prioritizing by logic and folding repeated hollow goal sentences across paragraphs; keep core concepts and method boundaries, and invent no cases or data."
       }
     },
     "presetNotes": {

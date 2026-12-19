@@ -28,10 +28,10 @@ import {
 
 const root = path.resolve(import.meta.dirname, '..')
 
-test('eval suite ships 18 synthetic fixtures with modes, levels, and required coverage', async () => {
+test('eval suite ships 19 synthetic fixtures with modes, levels, and required coverage', async () => {
   const cases = await loadEvalCases()
-  assert.equal(cases.length, 18)
-  assert.equal(new Set(cases.map((item) => item.id)).size, 18)
+  assert.equal(cases.length, 19)
+  assert.equal(new Set(cases.map((item) => item.id)).size, 19)
   const categories = new Set(cases.map((item) => item.category))
   for (const required of [
     'product-ai-buzz',
@@ -141,7 +141,7 @@ test('eval suite ships 18 synthetic fixtures with modes, levels, and required co
 
 test('loadEvalCases validates count, JSON, and regex fixtures with clear errors', async () => {
   await assert.rejects(() => loadEvalCases(CASES_PATH, { expectedCount: 11 }), /11 组/)
-  await assert.rejects(() => loadEvalCases(CASES_PATH, { expectedCount: 17 }), /18 组/)
+  await assert.rejects(() => loadEvalCases(CASES_PATH, { expectedCount: 17 }), /19 组/)
   const dir = await mkdtemp(path.join(os.tmpdir(), 'dsh-prose-eval-'))
   try {
     const brokenJson = path.join(dir, 'broken.json')
@@ -204,13 +204,13 @@ test('resolveEvalConfig reads only EVAL_* variables with safe defaults', () => {
   assert.throws(() => resolveEvalConfig({ EVAL_API_BASE: 'https://example.test/v1?x=1' }), /查询参数/)
 })
 
-test('runDry passes all 18 cases: prompts, samples, and negative guards', async () => {
+test('runDry passes all 19 cases: prompts, samples, and negative guards', async () => {
   const report = await runDry()
   assert.equal(report.kind, 'eval-dry')
-  assert.equal(report.summary.cases, 18)
-  assert.equal(report.summary.promptPassed, 18)
-  assert.equal(report.summary.samplesPassed, 18)
-  assert.equal(report.summary.guardsPassed, 18)
+  assert.equal(report.summary.cases, 19)
+  assert.equal(report.summary.promptPassed, 19)
+  assert.equal(report.summary.samplesPassed, 19)
+  assert.equal(report.summary.guardsPassed, 19)
   assert.deepEqual(report.summary.failed, [])
   assert.equal(report.summary.ok, true)
   assert.ok(report.skillChars > 500)
@@ -337,7 +337,18 @@ test('rewrite scoring enforces hard red lines, mustMatch, length band, and clue-
   assert.equal(naturalEval.quality.before, 0)
   assert.equal(naturalEval.quality.after, 0)
   assert.equal(naturalEval.quality.reductionPercent, null)
-  assert.deepEqual(measureFindingQuality(natural.input, natural.input, 'light'), { before: 0, after: 0, reduction: 0, reductionPercent: null })
+  assert.deepEqual(measureFindingQuality(natural.input, natural.input, 'light'), {
+    before: 0,
+    after: 0,
+    reduction: 0,
+    reductionPercent: null,
+    structureBefore: [],
+    structureAfter: [],
+    structureBeforeCount: 0,
+    structureAfterCount: 0,
+    structureRemoved: [],
+    structureAdded: [],
+  })
 
   // Real-model calibration: a safe rewrite may drop the injected 【原文】 wrapper
   // while keeping the real facts, and a thorough deep rewrite may exceed 40% of
@@ -542,16 +553,16 @@ test('runReal sends SKILL.md + brief per case once, scores responses, and never 
     config: { apiKey: 'sk-run-real-secret', baseUrl: 'https://stub.example/v1', model: 'stub-model' },
     fetchImpl,
   })
-  assert.equal(callCount, 18)
+  assert.equal(callCount, 19)
   assert.equal(report.kind, 'eval-real')
   assert.equal(report.model, 'stub-model')
-  assert.equal(report.cases.length, 18)
-  assert.equal(report.results.length, 18)
+  assert.equal(report.cases.length, 19)
+  assert.equal(report.results.length, 19)
   assert.deepEqual(
     { cases: report.summary.cases, passed: report.summary.passed, failed: report.summary.failed, errors: report.summary.errors, passRate: report.summary.passRate },
-    { cases: 18, passed: 18, failed: 0, errors: 0, passRate: 100 },
+    { cases: 19, passed: 19, failed: 0, errors: 0, passRate: 100 },
   )
-  assert.equal(report.summary.quality.cases, 18)
+  assert.equal(report.summary.quality.cases, 19)
   assert.ok(report.summary.quality.before > report.summary.quality.after)
   assert.equal(report.summary.editGradient.ok, true)
   assert.equal(report.summary.editGradient.levels.length, 3)
@@ -574,7 +585,7 @@ test('runReal sends SKILL.md + brief per case once, scores responses, and never 
   assert.ok(!JSON.stringify(report).includes('Authorization'))
 
   const formatted = formatReport(report)
-  assert.match(formatted, /真实模型评测 · 18\/18 通过/)
+  assert.match(formatted, /真实模型评测 · 19\/19 通过/)
   assert.match(formatted, /线索回扫/)
   assert.match(formatted, /三档梯度观测/)
   assert.match(formatted, /梯度符合预期/)
@@ -625,7 +636,7 @@ test('CLI dry-run, help, missing-key, and unknown-flag exit codes are usable and
   const dryCode = await main(['--dry-run'], {}, { out: (line) => out.push(line), err: (line) => err.push(line) })
   assert.equal(dryCode, 0)
   assert.match(out.join('\n'), /离线自检/)
-  assert.match(out.join('\n'), /18\/18 通过/)
+  assert.match(out.join('\n'), /19\/19 通过/)
   assert.match(out.join('\n'), /三档梯度观测/)
   assert.doesNotMatch(out.join('\n'), /EVAL_API_KEY/)
   assert.equal(err.length, 0)
@@ -652,9 +663,9 @@ test('CLI dry-run, help, missing-key, and unknown-flag exit codes are usable and
   assert.match(badErr.join('\n'), /未知参数/)
 })
 
-test('package metadata exposes eval scripts, keeps version 0.7.0, and never publishes eval/', async () => {
+test('package metadata exposes eval scripts, keeps version 0.8.0, and never publishes eval/', async () => {
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
-  assert.equal(pkg.version, '0.7.0')
+  assert.equal(pkg.version, '0.8.0')
   assert.equal(pkg.scripts.eval, 'node eval/run-eval.mjs')
   assert.equal(pkg.scripts['eval:dry'], 'node eval/run-eval.mjs --dry-run')
   assert.equal(pkg.scripts['eval:offline'], 'node eval/run.mjs --offline')

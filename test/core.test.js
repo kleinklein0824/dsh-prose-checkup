@@ -18,7 +18,7 @@ const FULL_EXAMPLE = [
   '综上所述，希望以上内容对您有所帮助！',
 ].join('\n')
 
-// 36 lines, 25 occurrences that merge into 20 distinct rule + matched clues
+// 36 lines, 26 occurrences that merge into 21 distinct rule + matched clues
 // across all five groups. Used to check full-document sampling, not just the
 // first twelve findings.
 const LONG_TEXT = [
@@ -89,6 +89,7 @@ const ALL_RULES_TEXT = [
   '任何模型结论均应被视为条件性推断，而非对实践的无边界概括。',
   '团队围绕年度主线推进，聚焦核心痛点，形成合力。',
   '这背后折射出的是机制缺位。',
+  '学习者需要弄清如何区分概念、如何解释机制、如何评估效果。',
   '方案——设计——评审——上线。',
 ].join('\n')
 
@@ -500,12 +501,19 @@ test('structure clues stay compact in briefs and formatted output without becomi
   assert.equal(analysis.structureSignals.length, 4)
   const brief = buildBrief(fourSignals, 'deep')
   const block = brief.prompt.split('篇章结构线索（4 项；仅作结构线索，不是 AI 打分）：')[1].split('\n\n')[0]
-  assert.equal((block.match(/^- /gm) || []).length, 3, 'at most three structure-clue lines are injected')
+  assert.equal((block.match(/^- /gm) || []).length, 4, 'up to four structure-clue lines are injected')
   assert.match(block, /×/)
   for (const signal of analysis.structureSignals) {
     assert.equal(typeof signal.message, 'string')
     assert.ok(signal.message.length > 20)
   }
+
+  const moreSignals = [fourSignals, '课程讨论制度。\n\n课程分析案例。\n\n课程评估效果。'].join('\n\n')
+  const fivePlus = analyzeText(moreSignals)
+  assert.ok(fivePlus.structureSignals.length >= 5)
+  const capped = buildBrief(moreSignals, 'deep')
+  const cappedBlock = capped.prompt.split(/篇章结构线索（\d+ 项；仅作结构线索，不是 AI 打分）：/)[1].split('\n\n')[0]
+  assert.equal((cappedBlock.match(/^- /gm) || []).length, 4, 'the structure-clue summary is capped at four lines')
 })
 
 test('cross-genre rules catch workplace boilerplate, pseudo-depth, frequent dashes, and light verbs', () => {
@@ -644,12 +652,12 @@ test('buildBrief ignores requested clue ids without changing the source or inven
 
 test('buildBrief merges repeated clues and samples the whole document by group and position', () => {
   const analysis = analyzeText(LONG_TEXT, { maxFindings: Infinity })
-  assert.equal(analysis.total, 25)
-  assert.equal(analysis.findings.length, 25)
+  assert.equal(analysis.total, 26)
+  assert.equal(analysis.findings.length, 26)
 
   const brief = buildBrief(LONG_TEXT)
-  assert.equal(brief.total, 25)
-  assert.equal(brief.shown, 25)
+  assert.equal(brief.total, 26)
+  assert.equal(brief.shown, 26)
   assert.equal(brief.truncated, false)
   assert.equal(brief.findings.at(-1).matched, '节省时间')
   assert.equal(brief.prompt.split(LONG_TEXT).length - 1, 1)
@@ -662,7 +670,7 @@ test('buildBrief merges repeated clues and samples the whole document by group a
   const bullets = clueLines.filter((line) => line.startsWith('- '))
   const listed = bullets.filter((line) => !line.startsWith('- 另有 '))
 
-  assert.equal(clueLines[0], '共 25 处，仅作线索，不是删改清单：')
+  assert.equal(clueLines[0], '共 26 处，仅作线索，不是删改清单：')
   assert.equal(listed.length, 12, 'the merged clue list is still capped, but not by taking the first twelve findings')
   assert.match(clue, /^- “值得注意的是”共 4 处（第 2、8、15、23 行，模板骨架）$/m)
   assert.match(clue, /^- “全新升级”共 2 处（第 4、14 行，空评价与夸张）$/m)
@@ -681,7 +689,7 @@ test('buildBrief merges repeated clues and samples the whole document by group a
   assert.ok(listed.indexOf(listed.find((line) => line.includes('操作简单'))) < listed.findIndex((line) => line.includes('说实话')))
   assert.ok(listed.findIndex((line) => line.includes('说实话')) < listed.findIndex((line) => line.includes('全面升级')))
 
-  assert.match(clue, /^- 另有 8 处未列出，以原文和上下文为准。$/m)
+  assert.match(clue, /^- 另有 9 处未列出，以原文和上下文为准。$/m)
   assert.equal(clueLines.at(-1), '请按语境自行判断，不要为了“显得像人”而机械改掉有内容的句子。')
 
   const small = buildBrief('值得注意的是，这个方案值得一看。\n这个功能操作简单。')
@@ -954,7 +962,7 @@ test('extends discourse fillers and academic nominalization templates without fl
   assert.deepEqual(
     nominalization.findings.map((finding) => [finding.ruleId, finding.matched]),
     [
-      ['bureaucratic-nominalization', '对数字治理进行深入分析'],
+      ['bureaucratic-nominalization', '将对数字治理进行深入分析'],
       ['bureaucratic-nominalization', '强调了制度环境的重要性'],
       ['bureaucratic-nominalization', '保持必要的敏感性'],
       ['bureaucratic-nominalization', '核心目标在于'],
@@ -1083,6 +1091,144 @@ test('structure collectors respect protected spans and do not shadow higher-prio
   )
 })
 
+test('v0.8 catches additional discourse fillers, sign-offs, universal disclaimers, and outline self-reference', () => {
+  const fillers = analyzeText(
+    '说到底，这是一次测试。归根结底，结论仍待复核。换言之，样本有限。简而言之，现有数据只覆盖一学期。毋庸讳言，研究仍有局限。从某种意义上说，这只是初步解释。',
+  )
+  assert.deepEqual(fillers.findings.map((finding) => finding.matched), [
+    '说到底',
+    '归根结底',
+    '换言之',
+    '简而言之',
+    '毋庸讳言',
+    '从某种意义上说',
+  ])
+  assert.ok(fillers.findings.every((finding) => finding.ruleId === 'meta-discourse'))
+
+  const closings = analyzeText(
+    '展望未来，团队会继续改进。唯有如此，才能把工作做好。我们要开启高质量发展的新篇章，迈入智能应用新时代。',
+  )
+  assert.deepEqual(closings.findings.map((finding) => [finding.ruleId, finding.matched]), [
+    ['boilerplate-closing', '展望未来'],
+    ['boilerplate-closing', '唯有如此'],
+    ['boilerplate-closing', '开启高质量发展的新篇章'],
+  ])
+
+  const disclaimers = analyzeText(
+    '任何理论框架都只能被视为解释特定问题的条件性工具，并非普遍有效的固定答案。应当避免将复杂制度简化为个体决策，也避免把技术应用等同于治理能力。',
+  )
+  assert.deepEqual(disclaimers.findings.map((finding) => finding.ruleId), ['disclaimer-closing', 'disclaimer-closing'])
+  assert.match(disclaimers.findings[0].matched, /^任何理论框架都只能被视为.*，并非$/)
+  assert.match(disclaimers.findings[1].matched, /^应当避免将复杂制度简化为$/)
+
+  const goals = analyzeText('核心目标是帮助学习者掌握基本方法。最终目标是提升团队协作能力。主要目标是使流程更清楚。')
+  assert.deepEqual(
+    goals.findings.filter((finding) => finding.ruleId === 'outline-framing').map((finding) => finding.matched),
+    ['核心目标是帮助', '最终目标是提升', '主要目标是使'],
+  )
+
+  const repeated = analyzeText('课程介绍三个案例。课程说明基本方法。课程讨论制度背景。课程总结主要观点。')
+  assert.deepEqual(repeated.findings.map((finding) => [finding.ruleId, finding.matched]), [['outline-framing', '课程']])
+  assert.equal(analyzeText('课程介绍三个案例。课程说明基本方法。课程讨论制度背景。').total, 0)
+  assert.equal(
+    analyzeText('课程介绍三个案例。课程说明基本方法。课程讨论制度背景。课程总结主要观点。' + '普通说明。'.repeat(220)).total,
+    0,
+    'the broad self-reference clue is limited to short passages of at most 800 characters',
+  )
+})
+
+test('v0.8 flags reskinned parallelism only for real chains, not isolated questions or one paired phrase', () => {
+  const threeQuestions = analyzeText('学习者需要弄清如何区分概念、如何解释机制、如何评估效果。')
+  assert.deepEqual(threeQuestions.findings.map((finding) => [finding.ruleId, finding.group, finding.matched]), [
+    ['reskinned-parallelism', 'template', '学习者需要弄清如何区分概念、如何解释机制、如何评估效果'],
+  ])
+  assert.match(threeQuestions.findings[0].title, /换壳排比清单/)
+  assert.match(threeQuestions.findings[0].message, /不是禁词表/)
+  assert.match(threeQuestions.findings[0].message, /不删概念、不编例子/)
+
+  const bagged = analyzeText(
+    '团队既包括研究人员、工程人员、产品人员与运营人员，也包括财务人员、法务人员、客服人员与行政人员。',
+  )
+  assert.deepEqual(bagged.findings.map((finding) => finding.ruleId), ['reskinned-parallelism'])
+  assert.match(bagged.findings[0].matched, /^既包括研究人员.*行政人员$/)
+
+  assert.equal(analyzeText('我们需要知道如何区分概念、为何比较制度。').total, 0)
+  assert.equal(analyzeText('课程既包括概念，也包括案例。').total, 0)
+  assert.equal(analyzeText('团队既包括研究人员、工程人员，也包括运营人员。').total, 0)
+  assert.equal(analyzeText('技术报告不仅包括接口说明，还包括部署步骤、回滚条件与监控指标。').findings.some((finding) => finding.ruleId === 'reskinned-parallelism'), true)
+})
+
+test('v0.8 broadens academic nominalization and action-shell clues without flagging concrete prose', () => {
+  const expanded = analyzeText(
+    '对制度进行系统建模，将组织行为进行可操作化映射，使这种抽象概念具有可操作性，提升对制度过程的系统理解，在效率与公平之间保持平衡。',
+  )
+  assert.deepEqual(expanded.findings.map((finding) => [finding.ruleId, finding.matched]), [
+    ['bureaucratic-nominalization', '对制度进行系统建模'],
+    ['bureaucratic-nominalization', '将组织行为进行可操作化映射'],
+    ['bureaucratic-nominalization', '使这种抽象概念具有可操作性'],
+    ['bureaucratic-nominalization', '提升对制度过程的系统理解'],
+    ['bureaucratic-nominalization', '在效率与公平之间保持平衡'],
+  ])
+  assert.equal(analyzeText('团队进行日常讨论，把材料整理成三份，使方案更清楚。研究者分析了三个案例。').total, 0)
+  assert.equal(analyzeText('任何制度都需要执行者。研究发现制度变化影响结果。').total, 0)
+  assert.ok(expanded.stats.lightVerbStructures >= 5, 'the light-verb/translationese count tracks the new shapes')
+})
+
+test('v0.8 structure signals detect anaphora, uniform rhythm, and dense abstract terms with clean controls', () => {
+  const anaphora = analyzeText('课程讨论制度。课程分析案例。课程评估效果。\n\n课程比较模式。\n\n课程介绍背景。')
+  const anaphoric = anaphora.structureSignals.find((signal) => signal.id === 'anaphoric-paragraph-starts')
+  assert.ok(anaphoric)
+  assert.equal(anaphoric.count, 3)
+  assert.equal(anaphora.stats.anaphoricParagraphStarts, 3)
+  assert.match(anaphoric.message, /同一.*前缀/)
+  assert.match(anaphoric.message, /不为错开段首删信息/)
+  const essayAnaphora = analyzeText('本文旨在讨论制度。\n\n本文分析具体案例。\n\n本文评估实施效果。')
+  const essaySignal = essayAnaphora.structureSignals.find((signal) => signal.id === 'anaphoric-paragraph-starts')
+  assert.ok(essaySignal, '本文 openings across three paragraphs are one repeated self-reference prefix')
+  assert.match(essaySignal.message, /文章/)
+
+  const rhythm = analyzeText(
+    '研究者通过问卷收集资料并分析数据结果。学习者根据课程内容整理概念关系与条件。作者结合已有文献说明研究背景和问题。参与者围绕具体案例讨论制度设计与实施。读者参照正文线索检查论证过程与边界。评审依据原文信息核对观点表达与结论。',
+  )
+  const uniform = rhythm.structureSignals.find((signal) => signal.id === 'sentence-rhythm-uniformity')
+  assert.ok(uniform)
+  assert.equal(uniform.count, 6)
+  assert.ok(rhythm.stats.sentenceLengthCV < 0.22)
+  assert.ok(rhythm.stats.averageSentenceChars >= 14)
+  assert.match(uniform.message, /句长变异系数/)
+  assert.match(uniform.message, /不删信息/)
+
+  const dense = analyzeText(
+    '平台治理需要回应制度结构、规则体系、责任机制、技术约束、协同过程与治理能力之间的关系，并说明这些概念在具体制度安排中的差异、约束与边界。',
+  )
+  const abstraction = dense.structureSignals.find((signal) => signal.id === 'high-abstraction-density')
+  assert.ok(abstraction)
+  assert.ok(dense.stats.abstractionTerms >= 6)
+  assert.ok(dense.stats.abstractionDensity >= 2.5)
+  assert.equal(abstraction.count, dense.stats.abstractionTerms)
+  assert.match(abstraction.message, /需作者决定主次取舍/)
+  assert.match(abstraction.message, /无损改写.*交织与句法分化/)
+
+  const variedStarts = analyzeText(
+    '政策执行依赖基层的自由裁量。一线人员在窗口解释规则。\n\n与此同时，组织内部的信息传递也会改变结果。\n\n最后，研究者需要核对访谈材料。',
+  )
+  assert.equal(variedStarts.structureSignals.some((signal) => signal.id === 'anaphoric-paragraph-starts'), false)
+
+  const variedRhythm = analyzeText(
+    '先看数据。研究者随后结合三个学期的访谈记录、课堂观察与公开文件，逐项解释制度变化如何影响教师的日常判断，并交代样本边界。结论仍待复核。',
+  )
+  assert.equal(variedRhythm.structureSignals.some((signal) => signal.id === 'sentence-rhythm-uniformity'), false)
+  assert.ok(variedRhythm.stats.sentenceLengthCV >= 0.22)
+  const shortUniform = analyzeText('天气很好。我们去公园。风很轻。树很绿。大家很开心。傍晚回家。')
+  assert.ok(shortUniform.stats.sentenceLengthCV < 0.22)
+  assert.ok(shortUniform.stats.averageSentenceChars < 14)
+  assert.equal(shortUniform.structureSignals.some((signal) => signal.id === 'sentence-rhythm-uniformity'), false)
+
+  const plain = analyzeText('团队周一开会。三个人核对了预算与时间表。会议决定先把试点放在一个班。周五再收集反馈。')
+  assert.equal(plain.structureSignals.some((signal) => signal.id === 'high-abstraction-density'), false)
+  assert.ok(plain.stats.abstractionTerms < 6)
+})
+
 test('lang en returns English rule titles, messages, labels and validation errors', () => {
   const zh = analyzeText(FULL_EXAMPLE)
   const en = analyzeText(FULL_EXAMPLE, { lang: 'en' })
@@ -1116,8 +1262,8 @@ test('lang en returns English rule titles, messages, labels and validation error
   assert.doesNotMatch(rendered, /文风体检|元话语垫句|不是 AI 作者判定/)
 
   // ALL_RULES_TEXT exercises every static rule plus mechanical-sequence,
-  // bold-list-wall, dash-interjection, and the four structure-aware rules.
-  // The English mapping must cover all 24 of them.
+  // bold-list-wall, dash-interjection, and the structure-aware rules.
+  // The English mapping must cover all 25 of them.
   const expectedTitles = {
     'ceremonial-opening': 'Grand opening',
     'stage-announcement': 'Stage announcement',
@@ -1139,6 +1285,7 @@ test('lang en returns English rule titles, messages, labels and validation error
     'outline-framing': 'Outline framing',
     'layered-labels': 'Layered dimension labels',
     'enumeration-chain': 'Term-list chain',
+    'reskinned-parallelism': 'Reskinned parallelism',
     'disclaimer-closing': 'Universal passive disclaimer',
     'workplace-boilerplate': 'Workplace report boilerplate',
     'pseudo-depth': 'Manufactured depth',
@@ -1146,7 +1293,7 @@ test('lang en returns English rule titles, messages, labels and validation error
   }
   const allZh = analyzeText(ALL_RULES_TEXT)
   const allEn = analyzeText(ALL_RULES_TEXT, { lang: 'en' })
-  assert.equal(allZh.total, 32)
+  assert.equal(allZh.total, 34)
   assert.equal(allEn.total, allZh.total)
   assert.deepEqual(
     allEn.findings.map((finding) => [finding.ruleId, finding.group, finding.start, finding.end, finding.matched, finding.title]),
@@ -1159,7 +1306,7 @@ test('lang en returns English rule titles, messages, labels and validation error
       expectedTitles[finding.ruleId],
     ]),
   )
-  assert.equal(new Set(allEn.findings.map((finding) => finding.ruleId)).size, 24)
+  assert.equal(new Set(allEn.findings.map((finding) => finding.ruleId)).size, 25)
   for (const finding of allEn.findings) {
     assert.ok(expectedTitles[finding.ruleId], `has an English title mapping: ${finding.ruleId}`)
     assert.match(finding.title, /^[\x20-\x7E]+$/)

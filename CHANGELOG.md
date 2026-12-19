@@ -4,6 +4,30 @@
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-18
+
+第四阶段：针对真实学术课程大纲深改中“表层套话拆了，骨架仍是重新排版的 AI 课程介绍”的 **5/10 换壳天花板**，把去模板从删垫句、拆长句推进到篇章节奏、异构句法、跨段回声折叠与反换壳验收；同时把开发者盲评升级为 AB/BA 成对盲评。仍是纯本地规则与提示词工程，零新依赖、无外部请求、无本地持久化，不在测试或 CI 中调用模型。
+
+### 新增
+
+- **识别同义换壳而非只查原词**：新增静态 `stage-announcement`，并把 `disclaimer-closing` 扩到“任何……都只能视为……并非……”“要避免把……简化为……”；`outline-framing` 与短文自指检测覆盖“课程/这门课程/该课程”等机械起句；`bureaucratic-nominalization`、虚动词线索、`meta-discourse` 与 `boilerplate-closing` 补齐“进行系统建模/可操作化映射”“使……具有可操作性”“提升对……的系统理解”“在……之间保持平衡”等翻译腔与回声。动态 `reskinned-parallelism` 只对真正的 3 项以上对称“如何/为何/怎样/怎么”问句链，或“既包括…也包括…”包裹 4 项以上术语的分袋清单触发，偶发问句与短句不报。
+- **三条篇章节奏信号**：`structureSignals` 由四类增至七类，新增 `anaphoric-paragraph-starts`（≥3 段且 ≥3 段以同一 2–4 字主题/自指前缀或同类报幕词开头）、`sentence-rhythm-uniformity`（跳过保护区后句数 ≥6、平均句长 ≥14 字且句长变异系数 `< 0.22`）、`high-abstraction-density`（结合并列项规模、抽象尾缀词数与密度）。`stats` 新增 `sentenceLengthCV`、`anaphoricParagraphStarts`、`abstractionTerms`、`abstractionDensity`；仍只作可解释线索，不计入规则 `total`，不给用户打分。中英文文案、`formatAnalysis()` 与 `buildBrief()`（原文前最多 4 条结构线索行，另有一行标题）同步；`LIGHT_VERB_SOURCE` 也覆盖新增的翻译腔与建模/映射类虚动词，结构摘要行上限提升至 4 条。
+- **无损破壳的三套可组合动作**：`SKILL.md` 与 `LEVEL_INFO.standard/deep` 不再要求把原文锁进固定“前提→工具→议题→边界”四拍，改为**工具嵌议题**、**句法角色分化**、**边界就地绑定＋跨段语义回声无损折叠**；明确禁止把术语换成“既包括…也包括…”分袋或三项以上均匀问句排比。新增“反换壳对照（伪去味 5 分 → 真拆壳保真）”与验收项；`references/examples.md` 例 9 与 `references/prose-principles.md` 同步，例 9 由契约测试保证对当前引擎零 `template`/`hollow`/`jargon` 命中且 `lightVerbStructures === 0`。无损与需作者拍板的删次留主、补案例、立立场仍严格区分；审校在 `deep` 下给出结构重组前项及可粘贴到下一轮 `context` 的简短拍板指令。
+- **前端二轮深改支持**：中英文 `locale/` 与 `client.js` 内嵌字典同步更新 `学术/论文`、`课程大纲` 预设与检查摘要条；新增第七枚可选芯片 `分主次减清单`（英文 `Prioritize & trim echoes`），明确只授权按逻辑分主次、折叠跨段重复的空泛目标句，不授权编造案例或数据。原有六枚基础/审校芯片、填入/追加/去重/500 字符上限与 `briefDirty` 行为保持。
+- **评测与开发者成对盲评**：`EVAL_CASE_COUNT` 由 18 增至 **19**，新增高抽象密度的 `game-theory-deep-shell`（rewrite/deep），检验四段切片合并、问句链拆解、边界就地绑定、目标回声折叠与概念/条件/边界全保留。原有学术深改样例与审查样例清洗残留分袋与虚动词，`mustNotMatch`/`finalMustNotMatch` 增补反换壳负向守卫。`measureFindingQuality()` 回扫同时记录 `structureBefore`、`structureAfter` 及信号 id 列表，只作观测、不进入通过门禁。`eval/blind-judge.mjs` 的判官提示词加入“反换壳评分封顶”（仍有四段切片、段首同主语连开、分袋清单、3 连以上对称问句或全称免责换词时骨架维度最高 5 分）；新增 `--compare <reportA> <reportB>` 与 `--vs-source <report>`，按 `caseId` 对齐，每例各跑 AB 与 BA 正反序两次匿名盲评并保留原始判定；输出胜/平/负、位置一致性、`residualReskin`，不一致标 `inconsistent` 且不计入胜负统计。
+- **测试**：新增/扩充至 **145 项**（`core.test.js` 47、`client.test.js` 21、`eval-suite.test.js` 14、`eval.test.js` 11、`prose-contract.test.js` 8、`blind-judge.test.js` 15、`trigger.test.js` 13、`host.test.js` 11、`manifest.test.js` 5），覆盖新规则正反例与优先级、三条结构信号阈值与保护区、七枚预设芯片、清理后的学术样例硬断言、博弈论深改样例、结构回扫、成对盲评与反换壳守门。
+
+### 变更
+
+- 版本、health RPC 与 `VERSION` 同步为 `0.8.0`；README、架构说明、贡献指南与验证记录更新到当前版本/145 项/19 组。`files` 白名单未变，仍为 **24 个公开文件**，`eval/` 与测试、脚本、CI 不进入发布包。
+- `eval/run-eval.mjs` 的报告与表格同时呈现规则线索回扫及结构信号前后变化；`quality` 与 `editProfile`、三档梯度继续分开呈现，任何观测值都不是“AI 分数”或通过条件的替代。
+- 不改变五组分类、插件工具/RPC/命令契约、`rewrite` 纯正文与 `review` 双交付、唯一“只要意见”例外、12000 字符输入上限与本地优先边界。
+
+### 验证
+
+- `npm test`：**145 / 145 通过**（9 个测试文件）；`npm run check` 通过；`npm run eval:dry` **19 / 19 通过**（提示词 19/19 · 样例输出 19/19 · 负向守卫 19/19；`game-theory-deep-shell` 80/80、负向 2/2、改动 85% · 留存 8%；三档梯度观测符合预期）；`npm run eval:offline` **6 / 6 通过**（插件 0.8.0）；`node eval/blind-judge.mjs --dry` 通过（单候选提示词与盲化 1334 字符、解析 2/2、非法拒绝 4/4；成对 AB/BA 组装与匿名化 1694 字符、解析 2/2、非法拒绝 6/6、位置一致性样例 6/6；网络请求 0）；`npm run pack:check`：`0.8.0` 公开文件 **24 个**。详见 `VALIDATION.md` 的 0.8.0 节。
+- 未调用任何真实模型 API，未发起真实模型评测或真实成对盲评；离线结果证明规则、提示契约、样例、评分器与解析器自洽，不等于真实模型质量。
+
 ## [0.7.0] - 2026-12-18
 
 第三阶段：前端加入场景预设芯片与篇章结构线索摘要条，评测套件补齐 review 定稿回扫、确定性改动观测、三档梯度报告与两类跨体裁合成用例，并新增仅开发者手动运行的本地三维盲评工具。仍零第三方新依赖、无外部请求、无本地持久化，也不在 `npm test`/CI 中发起真实模型请求。

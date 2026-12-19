@@ -101,11 +101,11 @@ window.__ModuleLoader__.load({
           "presets": {
             "academic": {
               "label": "学术/论文",
-              "text": "保持克制、精确的学术语气；拆掉大纲模板、名词化和空泛套话，保留概念、论证边界与引文标注，不口语化、不编造例子。"
+              "text": "保持克制、精确的学术语气；合并割裂的概念段与应用段，打破等权排比与分袋清单，把条件边界就地绑定到结论；保留全部概念、引文标注与不确定性，不口语化、不编造例子。"
             },
             "syllabus": {
               "label": "课程大纲",
-              "text": "按内容逻辑自然推进，去掉“在……层面”式切片和等权清单堆叠；保留全部概念、顺序关系与适用边界，不口语化。"
+              "text": "允许合并切片段落，去掉“在……层面”式切片，按逻辑分清主次、打破等权排比，把条件边界就地绑定到结论；保留全部概念、方法、顺序关系与适用边界，不口语化，不编造案例或数据。"
             },
             "technical": {
               "label": "技术文档",
@@ -122,6 +122,10 @@ window.__ModuleLoader__.load({
             "opinionOnly": {
               "label": "只要意见",
               "text": "只要审校意见，不要成稿。"
+            },
+            "prioritize": {
+              "label": "分主次减清单",
+              "text": "允许按逻辑分清主次、折叠跨段重复的空泛目标句，保留核心概念与方法边界，不编造案例或数据。"
             }
           },
           "presetNotes": {
@@ -273,11 +277,11 @@ window.__ModuleLoader__.load({
           "presets": {
             "academic": {
               "label": "Academic paper",
-              "text": "Keep a restrained, precise academic tone; remove outline scaffolding, nominalizations and empty boilerplate while preserving concepts, argumentative boundaries and citation markers. Do not make it colloquial or invent examples."
+              "text": "Keep a restrained, precise academic tone; merge split concept and application paragraphs, break equal-weight parallelism and bagged lists, and bind each condition and boundary beside its conclusion. Preserve all concepts, citation markers and uncertainty; do not make it colloquial or invent examples."
             },
             "syllabus": {
               "label": "Course syllabus",
-              "text": "Let the content progress naturally; drop “at the X level” slicing and evenly weighted list stacking. Keep every concept, sequence relation and scope boundary; do not make it colloquial."
+              "text": "Allow merging split paragraphs, drop “at the X level” slicing, prioritize by logic, break equal-weight parallelism, and bind each condition and boundary beside its conclusion. Keep every concept, methods, sequence relations and scope boundaries; do not make it colloquial or invent cases or data."
             },
             "technical": {
               "label": "Technical docs",
@@ -294,6 +298,10 @@ window.__ModuleLoader__.load({
             "opinionOnly": {
               "label": "Review notes only",
               "text": "Give review notes only; no final rewrite."
+            },
+            "prioritize": {
+              "label": "Prioritize & trim echoes",
+              "text": "Allow prioritizing by logic and folding repeated hollow goal sentences across paragraphs; keep core concepts and method boundaries, and invent no cases or data."
             }
           },
           "presetNotes": {
@@ -560,7 +568,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    const CONTEXT_PRESET_IDS = ['academic', 'syllabus', 'technical', 'product', 'opinion', 'opinionOnly']
+    const CONTEXT_PRESET_IDS = ['academic', 'syllabus', 'technical', 'product', 'opinion', 'prioritize', 'opinionOnly']
     const CONTEXT_MAX_LENGTH = 500
 
     /** Ordered context presets for the active mode (the notes-only chip is review-only). */

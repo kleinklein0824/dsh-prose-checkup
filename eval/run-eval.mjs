@@ -33,7 +33,7 @@ export const SKILL_PATH = path.join(ROOT, 'SKILL.md')
 export const DEFAULT_TIMEOUT_MS = 120000
 export const DEFAULT_MAX_TOKENS = 4096
 export const FINAL_SECTION_HEADING = REVIEW_FINAL_HEADINGS.zh
-export const EVAL_CASE_COUNT = 18
+export const EVAL_CASE_COUNT = 19
 export const EDIT_NGRAM_SIZE = 6
 export const GRADIENT_LEVELS = ['light', 'standard', 'deep']
 export const GRADIENT_CASE_IDS = ['level-light', 'level-standard', 'level-deep']
@@ -313,21 +313,37 @@ export function promptChecks(caseDef, brief = briefForCase(caseDef)) {
   return summarizeChecks(checks)
 }
 
-function countFindings(text, level) {
-  const result = analyzeText(text, { level, maxFindings: Infinity })
-  return result.ok ? result.total : 0
-}
-
 /**
  * Local clue-signal change for a rewrite. This is only a count of signals
- * matched by analyzeText(); it is not a style score or an AI detector.
+ * matched by analyzeText() plus observation-only structural-signal changes.
+ * It is not a style score or an AI detector, and the structure fields never
+ * gate a case.
  */
 export function measureFindingQuality(input, output, level = 'standard') {
-  const before = countFindings(input, level)
-  const after = countFindings(output, level)
+  const beforeResult = analyzeText(input, { level, maxFindings: Infinity })
+  const afterResult = analyzeText(output, { level, maxFindings: Infinity })
+  const before = beforeResult.ok ? beforeResult.total : 0
+  const after = afterResult.ok ? afterResult.total : 0
   const reduction = before - after
   const reductionPercent = before > 0 ? Number(((reduction / before) * 100).toFixed(1)) : null
-  return { before, after, reduction, reductionPercent }
+  const beforeIds = beforeResult.ok
+    ? beforeResult.structureSignals.map((signal) => signal.id)
+    : []
+  const afterIds = afterResult.ok
+    ? afterResult.structureSignals.map((signal) => signal.id)
+    : []
+  return {
+    before,
+    after,
+    reduction,
+    reductionPercent,
+    structureBefore: beforeIds,
+    structureAfter: afterIds,
+    structureBeforeCount: beforeIds.length,
+    structureAfterCount: afterIds.length,
+    structureRemoved: beforeIds.filter((id) => !afterIds.includes(id)),
+    structureAdded: afterIds.filter((id) => !beforeIds.includes(id)),
+  }
 }
 
 function compactCodePoints(value) {

@@ -298,18 +298,18 @@ test('both locale bundles carry every newly exposed mode, context and editor key
   }
 })
 
-test('context presets ship six localized chips; the review-only chip stays out of rewrite', () => {
+test('context presets ship seven localized chips; the review-only chip stays out of rewrite', () => {
   for (const language of ['zh', 'en']) {
     const t = client.makeT({ locale: { getLocale: () => ({ active: language === 'en' ? 'en-US' : 'zh-CN' }) } })
     const rewrite = plain(client.listContextPresets(t, 'rewrite'))
     const review = plain(client.listContextPresets(t, 'review'))
     assert.deepEqual(
       rewrite.map((item) => item.id),
-      ['academic', 'syllabus', 'technical', 'product', 'opinion'],
+      ['academic', 'syllabus', 'technical', 'product', 'opinion', 'prioritize'],
     )
     assert.deepEqual(
       review.map((item) => item.id),
-      ['academic', 'syllabus', 'technical', 'product', 'opinion', 'opinionOnly'],
+      ['academic', 'syllabus', 'technical', 'product', 'opinion', 'prioritize', 'opinionOnly'],
     )
     for (const item of review) {
       assert.ok(item.label.length > 0)
@@ -324,11 +324,18 @@ test('context presets ship six localized chips; the review-only chip stays out o
   assert.equal(byId.academic.label, '学术/论文')
   assert.equal(byId.opinionOnly.label, '只要意见')
   assert.equal(byId.opinionOnly.text, '只要审校意见，不要成稿。')
+  assert.equal(byId.prioritize.label, '分主次减清单')
+  assert.match(byId.prioritize.text, /分清主次/)
+  assert.match(byId.prioritize.text, /折叠跨段重复/)
+  assert.match(byId.prioritize.text, /不编造案例或数据/)
   assert.match(byId.academic.text, /克制/)
-  assert.match(byId.academic.text, /大纲模板|名词化/)
+  assert.match(byId.academic.text, /合并割裂|等权排比/)
   assert.match(byId.academic.text, /不口语|不编造/)
   assert.match(byId.syllabus.text, /层面/)
   assert.match(byId.syllabus.text, /保留全部概念/)
+  assert.match(byId.syllabus.text, /合并切片段落/)
+  assert.match(byId.syllabus.text, /打破等权排比/)
+  assert.match(byId.syllabus.text, /就地绑定/)
   assert.match(byId.technical.text, /代码/)
   assert.match(byId.technical.text, /失败/)
   assert.match(byId.product.text, /卖点/)
@@ -377,8 +384,8 @@ test('context preset chips report active state from the current context text', (
   assert.equal(active.active, true)
   const inactive = plain(client.contextPresetChips(t, 'rewrite', '')).find((item) => item.id === first.id)
   assert.equal(inactive.active, false)
-  assert.equal(client.contextPresetChips(t, 'rewrite', '').length, 5)
-  assert.equal(client.contextPresetChips(t, 'review', '').length, 6)
+  assert.equal(client.contextPresetChips(t, 'rewrite', '').length, 6)
+  assert.equal(client.contextPresetChips(t, 'review', '').length, 7)
 })
 
 test('structure clues normalize into a summary view-model and never render for empty findings', () => {

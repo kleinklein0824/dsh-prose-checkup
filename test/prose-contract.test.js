@@ -234,3 +234,57 @@ test('repository prose contracts document the concise prompt, structure clues an
   assert.match(readRepo('README.md'), /改写正文保持干净/)
   assert.match(readRepo('docs/architecture.md'), /只给改写后的正文/)
 })
+
+test('academic example 9 keeps every term and boundary while the positive rewrite triggers zero local findings', () => {
+  const examples = readRepo('references/examples.md')
+  const section = examples.slice(examples.indexOf('## 9. 学术课程导论'))
+  const positive = section
+    .split('**深改保真正面示范**')[1]
+    .split('**判断**')[0]
+    .split('\n')
+    .filter((line) => line.startsWith('>'))
+    .map((line) => line.replace(/^>\s?/, ''))
+    .join('\n')
+    .trim()
+
+  const analysis = analyzeText(positive, { maxFindings: Infinity })
+  assert.equal(analysis.total, 0, JSON.stringify(analysis.findings.map((finding) => [finding.ruleId, finding.matched])))
+  assert.equal(analysis.stats.lightVerbStructures, 0)
+  assert.equal(analysis.findings.some((finding) => ['template', 'hollow', 'jargon'].includes(finding.group)), false)
+  assert.deepEqual(analysis.structureSignals.map((signal) => signal.id), ['modifier-nest'])
+
+  for (const term of [
+    '数字治理',
+    '制度分析',
+    '政策过程',
+    '组织行为',
+    '数据伦理',
+    '社会影响',
+    '平台监管',
+    '数据开放',
+    '隐私保护',
+    '算法问责',
+    '公共参与',
+    '概念辨析',
+    '因果推断',
+    '比较分析',
+    '案例研究',
+    '规范评估',
+    '条件性推断',
+    '无边界概括',
+    '制度、技术与公共价值',
+  ]) {
+    assert.ok(positive.includes(term), `positive example must keep ${term}`)
+  }
+  assert.match(positive, /制度环境与信息结构彼此塑形/)
+  assert.match(positive, /它便只能充当解释特定问题的条件性工具，并无普遍有效的固定答案/)
+  assert.match(positive, /数字治理的复杂性同样不能简化成技术问题/)
+  assert.match(positive, /只孤立考察技术工具，就会漏掉制度与组织以及行动者之间的互动/)
+  assert.match(positive, /它也只是条件性推断，不能充当对复杂治理实践的无边界概括/)
+  assert.doesNotMatch(positive, /本课程旨在|在方法论层面|在应用层面|进行(?:系统性|深入)|列为[^。]+等|问题时，|首先[，,]|最后[，,]|综上所述/)
+
+  for (const marker of ['工具嵌议题', '句法角色分化', '边界就地绑定']) {
+    assert.ok(readRepo('SKILL.md').includes(marker), `SKILL.md must document ${marker}`)
+  }
+  assert.match(readRepo('references/prose-principles.md'), /正反对照/)
+})
