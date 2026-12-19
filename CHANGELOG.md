@@ -27,6 +27,7 @@
 
 - `npm test`：**145 / 145 通过**（9 个测试文件）；`npm run check` 通过；`npm run eval:dry` **19 / 19 通过**（提示词 19/19 · 样例输出 19/19 · 负向守卫 19/19；`game-theory-deep-shell` 80/80、负向 2/2、改动 85% · 留存 8%；三档梯度观测符合预期）；`npm run eval:offline` **6 / 6 通过**（插件 0.8.0）；`node eval/blind-judge.mjs --dry` 通过（单候选提示词与盲化 1334 字符、解析 2/2、非法拒绝 4/4；成对 AB/BA 组装与匿名化 1694 字符、解析 2/2、非法拒绝 6/6、位置一致性样例 6/6；网络请求 0）；`npm run pack:check`：`0.8.0` 公开文件 **24 个**。详见 `VALIDATION.md` 的 0.8.0 节。
 - 未调用任何真实模型 API，未发起真实模型评测或真实成对盲评；离线结果证明规则、提示契约、样例、评分器与解析器自洽，不等于真实模型质量。
+- **发布与本地部署同步（发布后回验）**：`main` 提交 `b7a207a` 与 tag `v0.8.0` 已推送到 GitHub；GitHub Release 附件 `dsh-prose-checkup-0.8.0.tgz` 为 684,429 字节、24 条目，SHA-256 `fb1f200b86f919acb009b7e1a71f4d24745573f1a55ba7ab81a9da64f37636a0`（下载复算一致）。桌面 profile 仍通过 `link:` 指向本仓库；插件管理先禁用再启用均 `applied`，条目为 `active`，重载后实际调用 `prose_checkup` 已返回 0.8.0 的新版文案与结构线索。详见 `VALIDATION.md` 的 0.8.0 节。
 
 ## [0.7.0] - 2026-12-18
 
